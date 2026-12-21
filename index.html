@@ -201,7 +201,7 @@ tr.det td{background:light-dark(#f7fafc,#0f1f34)}
 <section class="band sec" id="printedSec" style="padding-top:0">
  <div class="wrap">
   <div class="hbar"><h2>Printed plates</h2><span style="display:flex;gap:8px;flex-wrap:wrap"><select id="pmonth" aria-label="Month"></select><button id="pcsv">Export CSV</button></span></div>
-  <p class="hint">Real prints, kept apart from calculations. Add them with “Mark as printed”. Revenue starts at the calculated price: change it if the real sale was different. A failed plate counts its full cost and no revenue.</p>
+  <p class="hint">Real prints, kept apart from calculations. Add them with “Mark as printed”. Revenue starts at the calculated price: change it if the real sale was different. A failed plate counts only filament, electricity, printer wear and print labor, and no revenue.</p>
   <div id="pstats" class="stats"></div>
   <div id="plist" class="scroll"></div>
   <p id="pcsvMsg" class="hint"></p>
@@ -253,7 +253,7 @@ function calc(){
  else{r.markup=R.mode==='profit'?items*num(R.profit):r.cost*num(R.markup)/100;
   const rp=roundUp((r.cost+r.markup)/items,R.round);if(rp!=null)r.markup=rp*items-r.cost}
  r.price=r.cost+r.markup;r.per=r.price/items;r.items=items;r.h=h;
- r.profitH=h>0?r.markup/h:0;r.marginH=h>0?(r.price-r.plastic-r.elec-r.parts-r.fail)/h:0;
+ r.profitH=h>0?r.markup/h:0;
  r.platesM=h>0?Math.floor(num(R.hm)/h):0;r.profitM=r.platesM*r.markup;r.salesM=r.platesM*r.price;
  return r;
 }
@@ -273,7 +273,7 @@ function ticket(){
  $('rnd').value=R.round||'off';$('rnd').disabled=md==='price';
  $('sb_cost').textContent=money(r.cost);$('sb_sale').textContent=money(r.price);
  {const pi=r.markup/r.items,pc=r.cost>0?r.markup/r.cost*100:0;
-  $('t_earn').innerHTML=[['Profit per item',money(pi)+' ('+pc.toFixed(0)+'% on cost)'],['Profit per print hour',r.h>0?money(r.profitH)+'/h':'–'],['Printer earns before labor & wear, per hour',r.h>0?money(r.marginH)+'/h':'–']].map(x=>'<div class="kv2"><span>'+esc(x[0])+'</span><b class="num">'+esc(x[1])+'</b></div>').join('')}
+  $('t_earn').innerHTML=[['Profit per item',money(pi)+' ('+pc.toFixed(0)+'% on cost)'],['Profit per print hour',r.h>0?money(r.profitH)+'/h':'–']].map(x=>'<div class="kv2"><span>'+esc(x[0])+'</span><b class="num">'+esc(x[1])+'</b></div>').join('')}
  $('t_cap').innerHTML='<div class="small muted">Printer ceiling: this same plate repeated for '+num(R.hm)+' h a month</div>'+[['Plates per month',r.h>0?String(r.platesM):'–'],['Sales per month',r.h>0?money(r.salesM):'–'],['Profit per month',r.h>0?money(r.profitM):'–']].map(x=>'<div class="kv2"><span>'+esc(x[0])+'</span><b class="num">'+esc(x[1])+'</b></div>').join('')
  $('t_capsum').textContent='Printer ceiling · '+(r.h>0?money(r.profitM)+' profit / month':'–');
  const rows=[['Filament',gSum().toFixed(1)+' g × '+money(num(R.def))+'/kg',r.plastic],
@@ -441,7 +441,7 @@ function mkRec(){
  const r=calc();
  return JSON.parse(JSON.stringify({savedAt:Date.now(),name:job.name||'Untitled job',notes:job.notes,file:job.file,plate:job.plate,items:r.items,sec:job.sec,grams:gSum(),lab:job.lab,work:num(job.work),parts:job.parts,
   fil:job.fil.map(f=>({type:f.type,color:f.color,name:f.name||'',g:num(f.g)})),objs:job.objs.slice(0,500),set:job.set,warn:checks().map(w=>w.t),rates:R,
-  res:{elec:r.elec,wear:r.wear,labor:r.labor,work:r.work,plastic:r.plastic,parts:r.parts,fail:r.fail,cost:r.cost,markup:r.markup,price:r.price,per:r.per,profitH:r.profitH,marginH:r.marginH,platesM:r.platesM,profitM:r.profitM}}));
+  res:{elec:r.elec,wear:r.wear,labor:r.labor,work:r.work,plastic:r.plastic,parts:r.parts,fail:r.fail,cost:r.cost,markup:r.markup,price:r.price,per:r.per,profitH:r.profitH,platesM:r.platesM,profitM:r.profitM}}));
 }
 $('saveBtn').addEventListener('click',async()=>{
  const b=$('saveBtn');b.disabled=true;
@@ -461,7 +461,7 @@ function drawHist(){
 }
 function detail(x){
  const c=(x.rates||{}).cur,r=x.res||{},R0=x.rates||{},s=x.set||{},kv=a=>'<div class="kv">'+a.filter(p=>p[1]!==''&&p[1]!=null).map(p=>'<span>'+esc(p[0])+'</span><span class="num">'+esc(p[1])+'</span>').join('')+'</div>';
- return '<div class="dgrid"><div><h4>Breakdown</h4>'+kv([['Filament',moneyR(r.plastic,c)],['Electricity',moneyR(r.elec,c)],['Printer wear',moneyR(r.wear,c)],['Labor per print ('+x.lab+' min)',moneyR(r.labor,c)],['Extra work ('+(x.work||0)+' min/item)',r.work?moneyR(r.work,c):''],['Extra parts',moneyR(r.parts,c)],['Failure margin',r.fail?moneyR(r.fail,c):''],['Your cost',moneyR(r.cost,c)],[(R0.mode==='profit'||R0.mode==='price'?(r.markup<0?'Loss':'Profit'):'Markup'),r.markup?moneyR(r.markup,c):''],['Sale price',moneyR(r.price,c)],['Profit per print hour',r.profitH!=null?moneyR(r.profitH,c)+'/h':''],['Printer earns before labor & wear',r.marginH!=null?moneyR(r.marginH,c)+'/h':''],['Plates per month',r.platesM!=null?String(r.platesM):''],['Profit per month',r.profitM!=null?moneyR(r.profitM,c):'']])+'</div>'+
+ return '<div class="dgrid"><div><h4>Breakdown</h4>'+kv([['Filament',moneyR(r.plastic,c)],['Electricity',moneyR(r.elec,c)],['Printer wear',moneyR(r.wear,c)],['Labor per print ('+x.lab+' min)',moneyR(r.labor,c)],['Extra work ('+(x.work||0)+' min/item)',r.work?moneyR(r.work,c):''],['Extra parts',moneyR(r.parts,c)],['Failure margin',r.fail?moneyR(r.fail,c):''],['Your cost',moneyR(r.cost,c)],[(R0.mode==='profit'||R0.mode==='price'?(r.markup<0?'Loss':'Profit'):'Markup'),r.markup?moneyR(r.markup,c):''],['Sale price',moneyR(r.price,c)],['Profit per print hour',r.profitH!=null?moneyR(r.profitH,c)+'/h':''],['Plates per month',r.platesM!=null?String(r.platesM):''],['Profit per month',r.profitM!=null?moneyR(r.profitM,c):'']])+'</div>'+
  '<div><h4>Rates used</h4>'+kv([['Electricity',moneyR(R0.kwh,c)+'/kWh'],['Printer power',R0.kw+' kW'],['Wear',moneyR(R0.wear,c)+'/h'],['Labor',moneyR(R0.labor,c)+'/h'],['Failure / '+(R0.mode==='profit'?'profit':R0.mode==='price'?'price':'markup'),(R0.fail||0)+'% / '+(R0.mode==='profit'?moneyR(R0.profit,c)+' per item':R0.mode==='price'?moneyR(R0.pitem,c)+' per item':(R0.markup||0)+'%')+(R0.round&&R0.round!=='off'?', rounded':'')],['Filament',R0.def!=null?moneyR(R0.def,c)+'/kg':'']])+'</div>'+
  ((x.warn||[]).length?'<div><h4>Checks when saved</h4><div class="small">'+x.warn.map(esc).join('<br>')+'</div></div>':'')+'<div><h4>Slicer settings</h4>'+kv([['File',x.file||'entered by hand'],['Plate',x.plate],['Printer',s.printer],['Process',s.process],['Filaments',(x.fil||[]).map(f=>f.name||f.type).join(', ')||s.filament],['Layer height',s.layer],['Infill',s.infill&&(s.infill+(s.pattern?' '+s.pattern:''))],['Walls',s.walls],['Supports',{'1':'yes','true':'yes','0':'no','false':'no'}[s.supports]||s.supports],['Nozzle',s.nozzle],['Objects',groupObjs(x.objs)]])+'</div></div>'+
  '<div class="acts"><button data-act="load" data-id="'+esc(x.id)+'">Load into calculator</button><button data-act="print" data-id="'+esc(x.id)+'">Mark as printed</button><button data-act="del" data-id="'+esc(x.id)+'">Delete</button></div>';
@@ -479,8 +479,8 @@ $('hist').addEventListener('click',async e=>{
 $('hist').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr.q')){open=open===e.target.dataset.id?null:e.target.dataset.id;drawHist()}});
 $('csv').addEventListener('click',async()=>{
  const cell=v=>{v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- const rows=[['date','job','notes','file','plate','items','print_h','filament_g','filaments','labor_min','work_min_per_item','filament','electricity','wear','labor','extra_work','parts','failure','markup','total','per_item','currency','kwh','kw','wear_per_h','labor_per_h','printer','process','layer','infill','profit_per_h','margin_before_labor_wear_per_h']].concat(Q.map(x=>{const r=x.res||{},R0=x.rates||{},s=x.set||{};
-  return[new Date(x.savedAt).toISOString().slice(0,16).replace('T',' '),x.name,x.notes,x.file,x.plate,x.items,((x.sec||0)/3600).toFixed(2),(+x.grams||0).toFixed(1),(x.fil||[]).map(f=>f.name||f.type).join(' | '),x.lab,x.work||0,...[r.plastic,r.elec,r.wear,r.labor,r.work,r.parts,r.fail,r.markup,r.price,r.per].map(n=>(+n||0).toFixed(2)),R0.cur,R0.kwh,R0.kw,R0.wear,R0.labor,s.printer,s.process,s.layer,s.infill,...[r.profitH,r.marginH].map(n=>n==null?'':(+n).toFixed(2))]}));
+ const rows=[['date','job','notes','file','plate','items','print_h','filament_g','filaments','labor_min','work_min_per_item','filament','electricity','wear','labor','extra_work','parts','failure','markup','total','per_item','currency','kwh','kw','wear_per_h','labor_per_h','printer','process','layer','infill','profit_per_h']].concat(Q.map(x=>{const r=x.res||{},R0=x.rates||{},s=x.set||{};
+  return[new Date(x.savedAt).toISOString().slice(0,16).replace('T',' '),x.name,x.notes,x.file,x.plate,x.items,((x.sec||0)/3600).toFixed(2),(+x.grams||0).toFixed(1),(x.fil||[]).map(f=>f.name||f.type).join(' | '),x.lab,x.work||0,...[r.plastic,r.elec,r.wear,r.labor,r.work,r.parts,r.fail,r.markup,r.price,r.per].map(n=>(+n||0).toFixed(2)),R0.cur,R0.kwh,R0.kw,R0.wear,R0.labor,s.printer,s.process,s.layer,s.infill,(x.res&&x.res.profitH!=null?(+x.res.profitH).toFixed(2):'')]}));
  const csv=rows.map(r=>r.map(cell).join(',')).join('\n');
  try{if(dl){await dl.save({filename:'print-quotes.csv',data:csv});$('csvMsg').textContent='';return}}catch(e){}
  try{await navigator.clipboard.writeText(csv);$('csvMsg').textContent='CSV copied to the clipboard. Paste it into your spreadsheet.'}catch(e){$('csvMsg').textContent='Could not export here.'}
@@ -502,7 +502,7 @@ async function delPrint(id){
  if(db){try{await db.doc('prints/'+id).delete()}catch(e){}}
 }
 const pPct=x=>(x*100).toFixed(0)+'%';
-const pCost=p=>num((p.res||{}).cost);
+const pCost=p=>{const q=p.res||{};return p.status==='failed'?num(q.plastic)+num(q.elec)+num(q.wear)+num(q.labor):num(q.cost)};
 const pProfit=p=>(p.status==='failed'?0:num(p.rev))-pCost(p);
 const monthLabel=m=>new Date(m+'-01T12:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'});
 function pList(){return P.filter(p=>PM==='all'||String(p.printedAt||'').slice(0,7)===PM).sort((a,b)=>String(b.printedAt).localeCompare(String(a.printedAt))||(b.savedAt||0)-(a.savedAt||0))}
