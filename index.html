@@ -27,7 +27,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d00}
 .muted{color:var(--mut)}.small{font-size:13px}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 pre,.scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack td[colspan]{padding-inline-start:0}.stack td[colspan]::before{content:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -115,7 +115,7 @@ pre,.scroll{overflow-x:auto}
 .ctitle{font-family:Outfit,sans-serif;font-size:26px;font-weight:600;border:0;padding:0;min-height:0;background:none;width:100%}
 .cfor{margin-top:8px}.ctab{margin-top:14px;font-size:18px;background:none}.ctot td{font-weight:700;font-size:22px}
 .cacts{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
-@media print{body>*:not(#cust){display:none!important}#cust{position:static;background:none;padding:0;display:block}.cbox{max-width:none;padding:0}.cacts{display:none}.cfor,.ctitle{border:0;padding-left:0}.cfor:placeholder-shown{display:none}}
+@media print{.sbar{display:none!important}body:has(#cust:not([hidden]))>*:not(#cust){display:none!important}#cust{position:static;background:none;padding:0;display:block}.cbox{max-width:none;padding:0}.cacts{display:none}.cfor,.ctitle{border:0;padding-left:0}.cfor:placeholder-shown{display:none}}
 .earn{margin-top:12px}.kv2{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:14px}
 </style>
    <section class="ticket" id="ticket" aria-live="polite" aria-label="Cost">
@@ -169,7 +169,7 @@ pre,.scroll{overflow-x:auto}
 <style>
 .hbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .hbar input,.hbar select{width:auto;flex:1 1 180px;max-width:280px}
-.hbar>span{flex-wrap:nowrap!important}
+.hbar>span{flex-wrap:nowrap!important}.hbar button{flex:none;white-space:nowrap}
 table{width:100%;border-collapse:collapse;margin-top:14px;background:var(--card);border-radius:12px;overflow:hidden}
 th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:13px;font-weight:600;color:var(--mut)}
@@ -225,13 +225,17 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DEF={kwh:0.29,kw:0.5,wear:0.5,labor:12,def:21.99,fail:0,markup:0,mode:'markup',profit:0,jlab:0,jwork:0,jparts:2,hm:480,pitem:0,round:'off',minh:0,cur:'€'};
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
-const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+/* change a saved list: re-read it first (another tab may have changed it), throw if it cannot be stored */
+const lsEdit=(k,fn)=>{const a=fn(lsGet(k)||[]);if(!lsSet(k,a)){const e=new Error(FULL);e.code='quota_exceeded';throw e}return a};
+const FULL='Not saved: browser storage is full or blocked. Back up all data, then delete old quotes.';
 let R={...DEF,...(lsGet('pcc.rates')||{})};
 let Q=lsGet('pcc.quotes')||[];
 let P=lsGet('pcc.prints')||[],PM=today().slice(0,7);
 let db=null,dl=null,open=null,parsed=null,res=null;
 let job={name:'Example job',file:'',plate:'',items:6,sec:28.75*3600,lab:+R.jlab||0,work:+R.jwork||0,parts:+R.jparts||0,g:389,fil:[],objs:[],set:{},notes:''};
 
+const pos=v=>Math.max(0,num(v));
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
 const money=n=>(isFinite(n)?n:0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(R.cur||'');
 const moneyR=(n,c)=>(isFinite(n)?n:0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(c||'');
@@ -251,7 +255,9 @@ function calc(){
  r.cost=r.elec+r.wear+r.labor+r.work+r.plastic+r.parts+r.fail;
  if(R.mode==='price')r.markup=items*num(R.pitem)-r.cost;
  else{r.markup=R.mode==='profit'?items*num(R.profit):r.cost*num(R.markup)/100;
-  const rp=roundUp((r.cost+r.markup)/items,R.round);if(rp!=null)r.markup=rp*items-r.cost}
+  const p1=(r.cost+r.markup)/items;
+  /* whole cents per item, so quantity × price always equals the total */
+  r.markup=(roundUp(p1,R.round)??Math.ceil(p1*100-1e-6)/100)*items-r.cost}
  r.price=r.cost+r.markup;r.per=r.price/items;r.items=items;r.h=h;
  r.profitH=h>0?r.markup/h:0;
  r.platesM=h>0?Math.floor(num(R.hm)/h):0;r.profitM=r.platesM*r.markup;r.salesM=r.platesM*r.price;
@@ -284,7 +290,7 @@ function ticket(){
   ['Extra parts',r.items+' × '+money(job.parts),r.parts]];
  if(num(R.fail))rows.push(['Failure margin',num(R.fail)+'% of machine and filament',r.fail]);
  {const rn=md!=='price'&&R.round&&R.round!=='off'?', rounded up':'';
-  if(Math.abs(r.markup)>0.0001)rows.push([md==='markup'?'Markup':(r.markup<0?'Loss':'Profit'),md==='profit'?r.items+' × '+money(num(R.profit))+' profit per item'+rn:md==='price'?r.items+' × '+money(num(R.pitem))+' sale price minus cost':num(R.markup)+'% on cost '+money(r.cost)+rn,r.markup])}
+  if(Math.abs(r.markup)>0.0001)rows.push(md==='markup'&&!num(R.markup)?['Rounding','price per item rounded up'+(rn?'':' to a whole cent'),r.markup]:[md==='markup'?'Markup':(r.markup<0?'Loss':'Profit'),md==='profit'?r.items+' × '+money(num(R.profit))+' profit per item'+rn:md==='price'?r.items+' × '+money(num(R.pitem))+' sale price minus cost':num(R.markup)+'% on cost '+money(r.cost)+rn,r.markup])}
  const mx=Math.max(...rows.map(x=>Math.abs(x[2])),0.0001);
  $('t_rows').innerHTML=rows.map(x=>'<div class="row"><span>'+esc(x[0])+'</span><span class="v num">'+esc(money(x[2]))+'</span><span class="d">'+esc(x[1])+'</span><span class="bar"><i style="width:'+(Math.abs(x[2])/mx*100).toFixed(1)+'%"></i></span></div>').join('');
  $('t_chips').innerHTML=job.fil.map(f=>'<span class="chip"><span class="dot" style="background:'+okCol(f.color)+'"></span>'+esc(f.name||f.type)+'</span>').join('');
@@ -347,15 +353,15 @@ function fillForm(){
 }
 const bind=(id,fn)=>$(id).addEventListener('input',e=>{fn(e.target.value);ticket();$('saved').textContent=''});
 bind('j_name',v=>job.name=v);bind('j_items',v=>job.items=Math.max(1,Math.round(num(v))));bind('j_notes',v=>job.notes=v);
-const setT=()=>job.sec=num($('j_d').value)*86400+num($('j_h').value)*3600+num($('j_m').value)*60;
+const setT=()=>job.sec=pos($('j_d').value)*86400+pos($('j_h').value)*3600+pos($('j_m').value)*60;
 bind('j_d',setT);bind('j_h',setT);bind('j_m',setT);
-bind('j_lab',v=>{job.lab=num(v);R.jlab=job.lab;saveRates()});bind('j_work',v=>{job.work=num(v);R.jwork=job.work;saveRates()});bind('j_parts',v=>{job.parts=num(v);R.jparts=job.parts;saveRates()});
+bind('j_lab',v=>{job.lab=pos(v);R.jlab=job.lab;saveRates()});bind('j_work',v=>{job.work=pos(v);R.jwork=job.work;saveRates()});bind('j_parts',v=>{job.parts=pos(v);R.jparts=job.parts;saveRates()});
 const okCol=c=>/^#[0-9a-f]{6}/i.test(c||'')?c.slice(0,7):'#9aa7b4';
 function drawFil(){
  $('filWrap').hidden=!job.fil.length;
  $('filChips').innerHTML=job.fil.map((f,i)=>'<span class="chip"><span class="dot" style="background:'+okCol(f.color)+'"></span>'+esc(f.name||f.type)+'<button type="button" aria-label="Remove filament" data-fx="'+i+'">×</button></span>').join('');
 }
-bind('j_g',v=>job.g=num(v));
+bind('j_g',v=>job.g=pos(v));
 $('filChips').addEventListener('click',e=>{const x=e.target.dataset.fx;if(x==null)return;job.fil.splice(+x,1);drawFil();ticket()});
 
 /* ---------- file reading ---------- */
@@ -368,7 +374,7 @@ async function read3mf(f){
  if(!window.JSZip)throw new Error('The unzip library did not load. Reload the page and try again.');
  const zip=await JSZip.loadAsync(f),si=zip.file('Metadata/slice_info.config'),xml=s=>new DOMParser().parseFromString(s,'text/xml');
  const mdOf=(el,k)=>{for(const m of el.getElementsByTagName('metadata'))if(m.getAttribute('key')===k)return m.getAttribute('value');return null};
- let set={},pf=[],cfg=null;const ps=zip.file('Metadata/project_settings.config');if(ps){try{const j=JSON.parse(await ps.async('string'));set=PICK(j);pf=FILS(j);cfg=j}catch(e){}}
+ let set={},pf=[],cfg=null,missing=[];const ps=zip.file('Metadata/project_settings.config');if(ps){try{const j=JSON.parse(await ps.async('string'));set=PICK(j);pf=FILS(j);cfg=j}catch(e){}}
  const x=si?xml(await si.async('string')):null;
  let plates=!x?[]:[...x.getElementsByTagName('plate')].map(p=>{const md=k=>mdOf(p,k);
   const fil=[...p.getElementsByTagName('filament')].map(e=>{const q=pf[num(e.getAttribute('id'))-1]||{};return{i:num(e.getAttribute('id'))-1,type:e.getAttribute('type')||q.type||'?',color:e.getAttribute('color')||q.color||'#999',g:num(e.getAttribute('used_g')),sp:q.sp||0,name:q.name||''}}).filter(e=>e.g>0);
@@ -382,8 +388,12 @@ async function read3mf(f){
    plates=[...m.getElementsByTagName('plate')].map(p=>({idx:mdOf(p,'plater_id')||'1',pname:mdOf(p,'plater_name')||'',sec:0,fil:pf.map(f=>({...f,g:0})),unsliced:true,
     objs:[...p.getElementsByTagName('model_instance')].map(i=>names[mdOf(i,'object_id')]||'object')})).filter(p=>p.objs.length)}
   if(!plates.length)throw new Error('Could not find any plates in this 3MF.');
+ }else if(!/\.gcode\.3mf$/i.test(f.name)){
+  const ms=zip.file('Metadata/model_settings.config');
+  if(ms){const have=new Set(plates.map(p=>p.idx));
+   missing=[...xml(await ms.async('string')).getElementsByTagName('plate')].filter(p=>p.getElementsByTagName('model_instance').length).map(p=>mdOf(p,'plater_id')).filter(i=>i&&!have.has(i))}
  }
- return{file:f.name,plates,set,cfg};
+ return{file:f.name,plates,set,cfg,missing};
 }
 async function readGcode(f){
  const t=await f.text(),tail=t.length>2e6?t.slice(0,3e5)+t.slice(-1.5e6):t;
@@ -400,6 +410,8 @@ async function readGcode(f){
 function applyPlate(i){
  const ps=i==='all'?parsed.plates:[parsed.plates[i]],m={};
  ps.forEach(p=>p.fil.forEach(f=>{const k=f.type+f.color+(f.name||'');m[k]=m[k]?{...m[k],g:m[k].g+f.g}:{...f}}));
+ /* a different file is a different job: do not carry the old customer's notes over */
+ if(job.file&&job.file!==parsed.file)job.notes='';
  job={...job,name:parsed.file.replace(/\.gcode\.3mf$|\.3mf$|\.gcode$|\.gco$/i,''),file:parsed.file,plate:i==='all'?'all':ps[0].idx+(ps[0].pname?' '+ps[0].pname:''),
   sec:ps.reduce((a,p)=>a+p.sec,0),g:ps.reduce((a,p)=>a+p.fil.reduce((b,f)=>b+num(f.g),0),0),cfg:parsed.cfg,fil:Object.values(m).map(f=>({i:f.i,type:f.type,color:f.color,name:f.name||'',g:f.g?+num(f.g).toFixed(2):0})),objs:ps.flatMap(p=>p.objs),set:parsed.set};
  job.items=Math.max(1,job.objs.length||1);
@@ -407,6 +419,7 @@ function applyPlate(i){
  const un=ps.some(p=>p.unsliced),msg=$('msg');msg.className='muted';
  msg.textContent=un?'Read objects and settings from '+parsed.file+'. This project has no slice results saved, so type the print time and grams from the slicer preview.'
   :'Read '+parsed.file+'. Check the item count: it is the number of objects on the plate.';
+ if((parsed.missing||[]).length){msg.className='err';msg.textContent+=' Not sliced, so not included: plate '+parsed.missing.join(', ')+'. Slice all plates and save again to price the whole project.'}
  if(un)$('j_d').focus();
 }
 async function load(f){
@@ -428,13 +441,24 @@ addEventListener('drop',e=>{e.preventDefault();dc=0;drop.classList.remove('over'
 
 /* ---------- rates ---------- */
 let rt=null;
-function saveRates(){clearTimeout(rt);rt=setTimeout(async()=>{lsSet('pcc.rates',R);if(db){try{await db.doc('settings/rates').set(JSON.parse(JSON.stringify(R)))}catch(e){}}},700)}
+function saveRates(){lsSet('pcc.rates',R);clearTimeout(rt);rt=setTimeout(async()=>{if(db){try{await db.doc('settings/rates').set(JSON.parse(JSON.stringify(R)))}catch(e){}}},700)}
 function fillRates(){document.querySelectorAll('[data-k]').forEach(i=>{i.value=R[i.dataset.k]??''})}
-$('rates').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;R[k]=k==='cur'?e.target.value:num(e.target.value);ticket();drawPrints();saveRates()});
+$('rates').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;R[k]=k==='cur'?e.target.value:pos(e.target.value);ticket();drawPrints();saveRates()});
 
-$('pm_val').addEventListener('input',e=>{R[{profit:'profit',price:'pitem'}[R.mode]||'markup']=num(e.target.value);ticket();saveRates();$('saved').textContent=''});
+$('pm_val').addEventListener('input',e=>{R[{profit:'profit',price:'pitem'}[R.mode]||'markup']=pos(e.target.value);ticket();saveRates();$('saved').textContent=''});
 $('rnd').addEventListener('change',e=>{R.round=e.target.value;ticket();saveRates();$('saved').textContent=''});
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{R.mode=b.dataset.mode;ticket();saveRates();$('saved').textContent=''}));
+
+/* ---------- files out ---------- */
+async function saveFile(filename,data,type){
+ try{if(dl){await dl.save({filename,data});return true}}catch(e){}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true}catch(e){return false}
+}
+async function saveCsv(filename,rows,msg){
+ const cell=v=>{v=String(v??'');return /[",\r\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const ok=await saveFile(filename,'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
+ msg.textContent=ok?'Saved as '+filename+'.':'Could not export here.'
+}
 
 /* ---------- quotes ---------- */
 function mkRec(){
@@ -443,12 +467,15 @@ function mkRec(){
   fil:job.fil.map(f=>({type:f.type,color:f.color,name:f.name||'',g:num(f.g)})),objs:job.objs.slice(0,500),set:job.set,warn:checks().map(w=>w.t),rates:R,
   res:{elec:r.elec,wear:r.wear,labor:r.labor,work:r.work,plastic:r.plastic,parts:r.parts,fail:r.fail,cost:r.cost,markup:r.markup,price:r.price,per:r.per,profitH:r.profitH,platesM:r.platesM,profitM:r.profitM}}));
 }
+/* ask the browser not to evict this site's data */
+const keep=()=>{try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}};
+$('saveBtn').addEventListener('click',keep);$('printBtn').addEventListener('click',keep);
 $('saveBtn').addEventListener('click',async()=>{
  const b=$('saveBtn');b.disabled=true;
  const rec=mkRec();
- try{if(db)await db.collection('quotes').add(rec);else{rec.id='l'+rec.savedAt;Q=[rec,...Q];lsSet('pcc.quotes',Q);drawHist()}
+ try{if(db)await db.collection('quotes').add(rec);else{rec.id='l'+rec.savedAt;Q=lsEdit('pcc.quotes',a=>[rec,...a]);drawHist()}
   $('saved').textContent='Saved '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
- catch(e){$('saved').textContent=e&&e.code==='quota_exceeded'?'Storage is full: delete some old quotes.':'Could not save. Try again.'}
+ catch(e){$('saved').textContent=e&&e.code==='quota_exceeded'?FULL:'Could not save. Try again.'}
  b.disabled=false;
 });
 const when=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
@@ -471,34 +498,36 @@ $('hist').addEventListener('click',async e=>{
  const b=e.target.closest('button'),tr=e.target.closest('tr.q');
  if(b){const x=Q.find(q=>q.id===b.dataset.id);if(!x)return;
   if(b.dataset.act==='load'){job={name:x.name,file:x.file,plate:x.plate,items:x.items,sec:x.sec,lab:x.lab,work:x.work||0,parts:x.parts,g:+x.grams||0,fil:(x.fil||[]).map(f=>({type:f.type,color:f.color,name:f.name||'',g:+f.g||0})),objs:x.objs||[],set:x.set||{},notes:x.notes||''};$('plateRow').style.display='none';fillForm();$('msg').className='muted';$('msg').textContent='Loaded “'+x.name+'” with your current rates. The saved quote is unchanged.';scrollTo({top:0,behavior:'smooth'})}
-  if(b.dataset.act==='print'){addPrint(toPrint(x,(x.rates||{}).cur));b.textContent='Added to printed plates';b.disabled=true}
-  if(b.dataset.act==='del'){if(b.dataset.sure){if(db){try{await db.doc('quotes/'+x.id).delete()}catch(err){}}else{Q=Q.filter(q=>q.id!==x.id);lsSet('pcc.quotes',Q);drawHist()}}else{b.dataset.sure=1;b.textContent='Press again to delete'}}
+  if(b.dataset.act==='print'){b.disabled=true;try{await addPrint(toPrint(x,(x.rates||{}).cur));b.textContent='Added to printed plates'}catch(err){b.disabled=false;b.textContent='Not saved. Try again'}}
+  if(b.dataset.act==='del'){if(b.dataset.sure){if(db){try{await db.doc('quotes/'+x.id).delete()}catch(err){}}else{try{Q=lsEdit('pcc.quotes',a=>a.filter(q=>q.id!==x.id))}catch(err){$('csvMsg').textContent=err.message}drawHist()}}else{b.dataset.sure=1;b.textContent='Press again to delete'}}
   return}
  if(tr){open=open===tr.dataset.id?null:tr.dataset.id;drawHist()}
 });
 $('hist').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('tr.q')){open=open===e.target.dataset.id?null:e.target.dataset.id;drawHist()}});
 $('csv').addEventListener('click',async()=>{
- const cell=v=>{v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const rows=[['date','job','notes','file','plate','items','print_h','filament_g','filaments','labor_min','work_min_per_item','filament','electricity','wear','labor','extra_work','parts','failure','markup','total','per_item','currency','kwh','kw','wear_per_h','labor_per_h','printer','process','layer','infill','profit_per_h']].concat(Q.map(x=>{const r=x.res||{},R0=x.rates||{},s=x.set||{};
-  return[new Date(x.savedAt).toISOString().slice(0,16).replace('T',' '),x.name,x.notes,x.file,x.plate,x.items,((x.sec||0)/3600).toFixed(2),(+x.grams||0).toFixed(1),(x.fil||[]).map(f=>f.name||f.type).join(' | '),x.lab,x.work||0,...[r.plastic,r.elec,r.wear,r.labor,r.work,r.parts,r.fail,r.markup,r.price,r.per].map(n=>(+n||0).toFixed(2)),R0.cur,R0.kwh,R0.kw,R0.wear,R0.labor,s.printer,s.process,s.layer,s.infill,(x.res&&x.res.profitH!=null?(+x.res.profitH).toFixed(2):'')]}));
- const csv=rows.map(r=>r.map(cell).join(',')).join('\n');
- try{if(dl){await dl.save({filename:'print-quotes.csv',data:csv});$('csvMsg').textContent='';return}}catch(e){}
- try{await navigator.clipboard.writeText(csv);$('csvMsg').textContent='CSV copied to the clipboard. Paste it into your spreadsheet.'}catch(e){$('csvMsg').textContent='Could not export here.'}
+  return[localIso(x.savedAt).slice(0,16).replace('T',' '),x.name,x.notes,x.file,x.plate,x.items,((x.sec||0)/3600).toFixed(2),(+x.grams||0).toFixed(1),(x.fil||[]).map(f=>f.name||f.type).join(' | '),x.lab,x.work||0,...[r.plastic,r.elec,r.wear,r.labor,r.work,r.parts,r.fail,r.markup,r.price,r.per].map(n=>(+n||0).toFixed(2)),R0.cur,R0.kwh,R0.kw,R0.wear,R0.labor,s.printer,s.process,s.layer,s.infill,(x.res&&x.res.profitH!=null?(+x.res.profitH).toFixed(2):'')]}));
+ await saveCsv('print-quotes-'+today()+'.csv',rows,$('csvMsg'));
 });
 
 /* ---------- printed plates ---------- */
-function today(){const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+function localIso(t){const d=new Date(t);return new Date(d-d.getTimezoneOffset()*60000).toISOString()}
+function today(){return localIso(Date.now()).slice(0,10)}
 const toPrint=(x,cur)=>({savedAt:Date.now(),printedAt:today(),name:x.name||'Untitled job',notes:x.notes||'',file:x.file||'',plate:x.plate||'',items:x.items,sec:x.sec||0,grams:+x.grams||0,status:'printed',rev:+((x.res||{}).price)||0,cur:cur||'',res:x.res||{}});
 async function addPrint(rec){
  rec=JSON.parse(JSON.stringify(rec));
- if(db){await db.collection('prints').add(rec)}else{rec.id='p'+Date.now()+Math.random().toString(36).slice(2,6);P=[rec,...P];lsSet('pcc.prints',P);drawPrints()}
+ if(db){await db.collection('prints').add(rec)}else{rec.id='p'+Date.now()+Math.random().toString(36).slice(2,6);P=lsEdit('pcc.prints',a=>[rec,...a]);drawPrints()}
 }
 async function putPrint(x){
- P=P.map(p=>p.id===x.id?x:p);if(!db)lsSet('pcc.prints',P);drawPrints();
+ x.updatedAt=Date.now();const put=a=>a.map(p=>p.id===x.id?x:p);
+ try{P=db?put(P):lsEdit('pcc.prints',put);$('pcsvMsg').textContent=''}catch(e){$('pcsvMsg').textContent=e.message}
+ drawStats();
  if(db){try{const {id,...rest}=x;await db.doc('prints/'+id).set(JSON.parse(JSON.stringify(rest)))}catch(e){}}
 }
 async function delPrint(id){
- P=P.filter(p=>p.id!==id);if(!db)lsSet('pcc.prints',P);drawPrints();
+ const cut=a=>a.filter(p=>p.id!==id);
+ try{P=db?cut(P):lsEdit('pcc.prints',cut)}catch(e){$('pcsvMsg').textContent=e.message}
+ drawPrints();
  if(db){try{await db.doc('prints/'+id).delete()}catch(e){}}
 }
 const pPct=x=>(x*100).toFixed(0)+'%';
@@ -506,12 +535,13 @@ const pCost=p=>{const q=p.res||{};return p.status==='failed'?num(q.plastic)+num(
 const pProfit=p=>(p.status==='failed'?0:num(p.rev))-pCost(p);
 const monthLabel=m=>new Date(m+'-01T12:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'});
 function pList(){return P.filter(p=>PM==='all'||String(p.printedAt||'').slice(0,7)===PM).sort((a,b)=>String(b.printedAt).localeCompare(String(a.printedAt))||(b.savedAt||0)-(a.savedAt||0))}
-function drawPrints(){
+function drawPrints(){drawStats();drawList()}
+function drawStats(){
  const cur=today().slice(0,7),ms=[...new Set([cur,...P.map(p=>String(p.printedAt||'').slice(0,7)).filter(Boolean)])].sort().reverse();
  if(PM!=='all'&&!ms.includes(PM))PM=cur;
- const sel=$('pmonth');sel.innerHTML='<option value="all">All time</option>'+ms.map(m=>'<option value="'+m+'">'+esc(monthLabel(m))+'</option>').join('');sel.value=PM;
+ const sel=$('pmonth');sel.innerHTML='<option value="all">All time</option>'+ms.map(m=>'<option value="'+esc(m)+'">'+esc(monthLabel(m))+'</option>').join('');sel.value=PM;
  const L=pList();
- if(!L.length){$('pstats').innerHTML='';$('plist').innerHTML='<div class="empty">'+(P.length?'No printed plates in this period.':'No printed plates yet. Price a job above and press Mark as printed.')+'</div>';return}
+ if(!L.length){$('pstats').innerHTML='';return}
  const ok=L.filter(p=>p.status!=='failed'),bad=L.filter(p=>p.status==='failed');
  const sum=(a,f)=>a.reduce((t,p)=>t+f(p),0),hrs=a=>sum(a,p=>num(p.sec)/3600);
  const rev=sum(ok,p=>num(p.rev)),cost=sum(L,pCost),h=hrs(L),profit=rev-cost,hm=num(R.hm),one=PM!=='all';
@@ -526,6 +556,10 @@ function drawPrints(){
   ['Profit per print hour',h>0?money(profit/h)+'/h':'–','all hours, failed included']];
  if(one&&hm>0&&h>0)cards.push(['Ceiling at this pace',money(profit/h*hm),'if all '+hm+' h a month ran like this period']);
  $('pstats').innerHTML=cards.map(c=>'<div class="stat"><span>'+esc(c[0])+'</span><b'+(c[3]?' class="neg"':'')+'>'+esc(c[1])+'</b><i>'+esc(c[2])+'</i></div>').join('');
+}
+function drawList(){
+ const L=pList();
+ if(!L.length){$('plist').innerHTML='<div class="empty">'+(P.length?'No printed plates in this period.':'No printed plates yet. Price a job above and press Mark as printed.')+'</div>';return}
  $('plist').innerHTML='<table class="stack"><thead><tr><th>Date</th><th>Job</th><th class="num">Items</th><th class="num">Time</th><th>Status</th><th>Revenue</th><th class="num">Cost</th><th class="num">Profit</th><th></th></tr></thead><tbody>'+L.map(p=>{const pr=pProfit(p),f=p.status==='failed';
   return '<tr><td><input type="date" value="'+esc(p.printedAt)+'" data-pid="'+esc(p.id)+'" data-f="printedAt" aria-label="Date printed"></td><td>'+esc(p.name)+(p.notes?'<div class="small muted">'+esc(p.notes)+'</div>':'')+'</td><td class="num">'+esc(p.items)+'</td><td class="num">'+esc(dur(p.sec||0))+'</td>'+
   '<td><select data-pid="'+esc(p.id)+'" data-f="status" aria-label="Status"><option value="printed"'+(f?'':' selected')+'>Printed</option><option value="failed"'+(f?' selected':'')+'>Failed</option></select></td>'+
@@ -534,17 +568,21 @@ function drawPrints(){
 }
 $('pmonth').addEventListener('change',e=>{PM=e.target.value;drawPrints()});
 $('plist').addEventListener('change',e=>{const t=e.target,x=P.find(p=>p.id===t.dataset.pid),f=t.dataset.f;if(!x||!f)return;
- if(f==='printedAt'){if(!t.value)return;x.printedAt=t.value}else if(f==='rev')x.rev=num(t.value);else x.status=t.value;putPrint(x)});
+ if(f==='printedAt'){if(!(t.value>='2000'))return;x.printedAt=t.value;moved=true}else if(f==='rev')x.rev=pos(t.value);else x.status=t.value;
+ putPrint(x);
+ const tr=t.closest('tr'),pr=pProfit(x),c=tr.cells;c[6].textContent=money(pCost(x));c[7].innerHTML='<b>'+esc(money(pr))+'</b>';c[7].classList.toggle('neg',pr<0);tr.querySelector('[data-f=rev]').disabled=x.status==='failed'});
+/* a new date can move the row, so re-sort only after leaving the date field */
+let moved=false;
+$('plist').addEventListener('focusout',e=>{if(!moved||e.target.dataset.f!=='printedAt')return;moved=false;setTimeout(()=>{
+ const a=document.activeElement,k=$('plist').contains(a)?(a.dataset.pdel?'[data-pdel="'+a.dataset.pdel+'"]':'[data-pid="'+a.dataset.pid+'"][data-f="'+a.dataset.f+'"]'):'';
+ drawPrints();if(k)$('plist').querySelector(k)?.focus()},150)});
 $('plist').addEventListener('click',e=>{const b=e.target.closest('button[data-pdel]');if(!b)return;if(b.dataset.sure)delPrint(b.dataset.pdel);else{b.dataset.sure=1;b.textContent='Press again'}});
 $('printBtn').addEventListener('click',async()=>{const b=$('printBtn');b.disabled=true;
- try{await addPrint(toPrint(mkRec(),R.cur));$('saved').innerHTML='Added to printed plates · <a href="#printedSec">Open log</a>'}catch(e){$('saved').textContent='Could not save. Try again.'}
+ try{await addPrint(toPrint(mkRec(),R.cur));$('saved').innerHTML='Added to printed plates · <a href="#printedSec">Open log</a>'}catch(e){$('saved').textContent=e&&e.code==='quota_exceeded'?FULL:'Could not save. Try again.'}
  b.disabled=false});
 $('pcsv').addEventListener('click',async()=>{
- const cell=v=>{v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v},m=$('pcsvMsg');
  const rows=[['date','job','notes','file','plate','status','items','print_h','filament_g','revenue','cost','profit','currency']].concat(pList().map(p=>[p.printedAt,p.name,p.notes,p.file,p.plate,p.status,p.items,(num(p.sec)/3600).toFixed(2),(+p.grams||0).toFixed(1),(p.status==='failed'?0:num(p.rev)).toFixed(2),pCost(p).toFixed(2),pProfit(p).toFixed(2),p.cur]));
- const csv=rows.map(r=>r.map(cell).join(',')).join('\n');
- try{if(dl){await dl.save({filename:'printed-plates.csv',data:csv});m.textContent='';return}}catch(e){}
- try{await navigator.clipboard.writeText(csv);m.textContent='CSV copied to the clipboard. Paste it into your spreadsheet.'}catch(e){m.textContent='Could not export here.'}
+ await saveCsv('printed-plates-'+(PM==='all'?'all':PM)+'.csv',rows,$('pcsvMsg'));
 });
 
 /* ---------- backup, customer quote, small UI bits ---------- */
@@ -553,9 +591,7 @@ document.querySelectorAll('details[data-ui]').forEach(d=>{d.open=!!ui[d.dataset.
 function bkInfo(){$('bkMsg').textContent=ui.bk?'Last backup: '+when(ui.bk)+'.':'No backup yet. Your data lives only in this browser.'}
 $('bkExp').addEventListener('click',async()=>{
  const data=JSON.stringify({app:'print-cost-calculator',version:1,exportedAt:new Date().toISOString(),rates:R,quotes:Q,prints:P},null,1),name='print-calculator-backup-'+today()+'.json';
- let ok=false;
- try{if(dl){await dl.save({filename:name,data});ok=true}}catch(e){}
- if(!ok){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);ok=true}catch(e){}}
+ const ok=await saveFile(name,data,'application/json');
  if(ok){ui.bk=Date.now();lsSet('pcc.ui',ui);bkInfo()}else $('bkMsg').textContent='Could not create the file here.'
 });
 $('bkImp').addEventListener('click',()=>$('bkFile').click());
@@ -564,13 +600,15 @@ $('bkFile').addEventListener('change',async e=>{
  try{
   const j=JSON.parse(await f.text());
   if(!j||j.app!=='print-cost-calculator'||!Array.isArray(j.quotes)||!Array.isArray(j.prints))throw new Error('This is not a backup of this calculator.');
-  const key=x=>(x.savedAt||0)+'|'+(x.name||''),hq=new Set(Q.map(key)),hp=new Set(P.map(key));
+  const key=x=>(x.savedAt||0)+'|'+(x.name||''),hq=new Set(Q.map(key)),hp=new Map(P.map(x=>[key(x),x]));
   const nq=j.quotes.filter(x=>!hq.has(key(x))),np=j.prints.filter(x=>!hp.has(key(x))),clean=x=>{const c={...x};delete c.id;return c};
-  if(j.rates&&typeof j.rates==='object'){R={...DEF,...j.rates};lsSet('pcc.rates',R);job.lab=num(R.jlab);job.work=num(R.jwork);job.parts=num(R.jparts);fillRates();fillForm();if(db){try{await db.doc('settings/rates').set(JSON.parse(JSON.stringify(R)))}catch(err){}}}
-  if(db){for(const x of nq)await db.collection('quotes').add(clean(x));for(const x of np)await db.collection('prints').add(clean(x))}
+  /* plates that exist here too: keep whichever copy was edited last */
+  const up=j.prints.filter(x=>hp.has(key(x))&&(x.updatedAt||0)>(hp.get(key(x)).updatedAt||0)).map(x=>({...x,id:hp.get(key(x)).id})),byId=new Map(up.map(x=>[x.id,x]));
+  if(db){for(const x of nq)await db.collection('quotes').add(clean(x));for(const x of np)await db.collection('prints').add(clean(x));for(const x of up)await db.doc('prints/'+x.id).set(clean(x))}
   else{nq.forEach((x,i)=>x.id='l'+(x.savedAt||0)+'i'+i);np.forEach((x,i)=>x.id='p'+(x.savedAt||0)+'i'+i);
-   Q=[...nq,...Q].sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));P=[...np,...P];lsSet('pcc.quotes',Q);lsSet('pcc.prints',P);drawHist();drawPrints()}
-  m.textContent='Restored: '+nq.length+' new quotes, '+np.length+' new printed plates. Rates replaced with the ones in the file.'
+   Q=lsEdit('pcc.quotes',a=>[...nq,...a].sort((a,b)=>(b.savedAt||0)-(a.savedAt||0)));P=lsEdit('pcc.prints',a=>[...np,...a.map(x=>byId.get(x.id)||x)]);drawHist();drawPrints()}
+  if(j.rates&&typeof j.rates==='object'){R={...DEF,...j.rates};job.lab=num(R.jlab);job.work=num(R.jwork);job.parts=num(R.jparts);fillRates();fillForm();drawPrints();saveRates()}
+  m.textContent='Restored: '+nq.length+' new quotes, '+np.length+' new and '+up.length+' updated printed plates. Rates replaced with the ones in the file.'
  }catch(err){m.textContent=err.message||'Could not read this file.'}
 });
 bkInfo();
@@ -582,6 +620,10 @@ if('IntersectionObserver' in window)new IntersectionObserver(e=>$('sbar').classL
 
 /* ---------- storage ---------- */
 fillRates();fillForm();drawHist();drawPrints();
+addEventListener('storage',e=>{if(db)return;
+ if(e.key==='pcc.quotes'){Q=lsGet(e.key)||[];drawHist()}
+ if(e.key==='pcc.prints'){P=lsGet(e.key)||[];drawPrints()}
+ if(e.key==='pcc.rates'){R={...DEF,...(lsGet(e.key)||{})};fillRates();ticket();drawPrints()}});
 const st=t=>$('store').textContent=t;
 st(Q.length?'Saved in this browser':'Ready');
 (async()=>{
