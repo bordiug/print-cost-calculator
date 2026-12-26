@@ -202,7 +202,7 @@ tr.det td{background:light-dark(#f7fafc,#0f1f34)}
 <section class="band sec" id="printedSec" style="padding-top:0">
  <div class="wrap">
   <div class="hbar"><h2>Printed plates</h2><span style="display:flex;gap:8px;flex-wrap:wrap"><select id="pmonth" aria-label="Month"></select><button id="pcsv">Export CSV</button></span></div>
-  <p class="hint">Real prints, kept apart from calculations. Add them with “Mark as printed”. Revenue starts at the calculated price: change it if the real sale was different. A failed plate counts only filament, electricity, printer wear and print labor, and no revenue.</p>
+  <p class="hint">Real prints, kept apart from calculations. Add them with “Mark as printed”. Revenue starts at the calculated price: change it if the real sale was different. A failed plate counts only filament, electricity, printer wear and print labor, and no revenue. The failure margin is not a cost here, because real failures are counted. “All plates” is logged as separate plates.</p>
   <div id="pstats" class="stats"></div>
   <div id="plist" class="scroll"></div>
   <p id="pcsvMsg" class="hint"></p>
@@ -451,12 +451,12 @@ async function read3mf(f){
  const mdOf=(el,k)=>{for(const m of el.getElementsByTagName('metadata'))if(m.getAttribute('key')===k)return m.getAttribute('value');return null};
  let set={},pf=[],cfg=null,missing=[];const ps=zip.file('Metadata/project_settings.config');if(ps){try{const j=JSON.parse(await ps.async('string'));set=PICK(j);pf=FILS(j);cfg=j}catch(e){}}
  const x=si?xml(await si.async('string')):null;
- const ms=zip.file('Metadata/model_settings.config'),m=ms?xml(await ms.async('string')):null,on=m?await plateObjs(zip,m,mdOf,cfg):{};
+ const ms=zip.file('Metadata/model_settings.config'),m=ms?xml(await ms.async('string')):null,on=m?await plateObjs(zip,m,mdOf,cfg):{},pnames=m?Object.fromEntries([...m.getElementsByTagName('plate')].map(p=>[mdOf(p,'plater_id')||'1',mdOf(p,'plater_name')||''])):{};
  let plates=!x?[]:[...x.getElementsByTagName('plate')].map(p=>{const md=k=>mdOf(p,k);
   const fil=[...p.getElementsByTagName('filament')].map(e=>{const q=pf[num(e.getAttribute('id'))-1]||{};return{i:num(e.getAttribute('id'))-1,type:e.getAttribute('type')||q.type||'?',color:e.getAttribute('color')||q.color||'#999',g:num(e.getAttribute('used_g')),sp:q.sp||0,name:q.name||''}}).filter(e=>e.g>0);
   const g=num(md('weight'));if(!fil.length&&g)fil.push({type:'?',color:'#999',g});
   const idx=md('index')||'1',all=[...p.getElementsByTagName('object')],used=all.filter(o=>o.getAttribute('skipped')!=='true').map(o=>o.getAttribute('name')||'object'),full=on[idx]||[];
-  return{idx,pname:'',sec:num(md('prediction')),fil,objs:used.length===all.length&&full.length>used.length?full:used}}).filter(p=>p.sec>0||p.fil.length);
+  return{idx,pname:pnames[idx]||'',sec:num(md('prediction')),fil,objs:used.length===all.length&&full.length>used.length?full:used}}).filter(p=>p.sec>0||p.fil.length);
  if(!plates.length){
   /* project saved without slice results: take objects per plate from model_settings */
   if(m)plates=[...m.getElementsByTagName('plate')].map(p=>{const idx=mdOf(p,'plater_id')||'1';return{idx,pname:mdOf(p,'plater_name')||'',sec:0,fil:pf.map(f=>({...f,g:0})),unsliced:true,objs:on[idx]||[]}}).filter(p=>p.objs.length);
@@ -486,6 +486,7 @@ function applyPlate(i){
  /* a different file is a different job: do not carry the old customer's notes over */
  if(job.file&&job.file!==parsed.file)job.notes='';
  job={...job,name:parsed.file.replace(/\.gcode\.3mf$|\.3mf$|\.gcode$|\.gco$/i,''),file:parsed.file,plate:i==='all'?'all':ps[0].idx+(ps[0].pname?' '+ps[0].pname:''),
+  plates:i==='all'&&ps.length>1?ps.map(p=>({plate:p.idx+(p.pname?' '+p.pname:''),sec:p.sec,g:p.fil.reduce((b,f)=>b+num(f.g),0),n:p.objs.length})):null,
   sec:ps.reduce((a,p)=>a+p.sec,0),g:ps.reduce((a,p)=>a+p.fil.reduce((b,f)=>b+num(f.g),0),0),cfg:parsed.cfg,fil:Object.values(m).map(f=>({i:f.i,type:f.type,color:f.color,name:f.name||'',g:f.g?+num(f.g).toFixed(2):0})),objs:ps.flatMap(p=>p.objs),set:parsed.set};
  job.items=Math.max(1,job.objs.length||1);
  fillForm();
@@ -541,7 +542,7 @@ async function saveCsv(filename,rows,msg){
 /* ---------- quotes ---------- */
 function mkRec(){
  const r=calc();
- return JSON.parse(JSON.stringify({savedAt:Date.now(),name:job.name||'Untitled job',notes:job.notes,file:job.file,plate:job.plate,items:r.items,sec:job.sec,grams:gSum(),lab:job.lab,work:num(job.work),parts:job.parts,
+ return JSON.parse(JSON.stringify({savedAt:Date.now(),name:job.name||'Untitled job',notes:job.notes,file:job.file,plate:job.plate,plates:job.plates||null,items:r.items,sec:job.sec,grams:gSum(),lab:job.lab,work:num(job.work),parts:job.parts,
   fil:job.fil.map(f=>({type:f.type,color:f.color,name:f.name||'',g:num(f.g)})),objs:job.objs.slice(0,500),set:job.set,warn:checks().map(w=>w.t),rates:R,
   res:{elec:r.elec,wear:r.wear,labor:r.labor,work:r.work,plastic:r.plastic,parts:r.parts,fail:r.fail,cost:r.cost,markup:r.markup,price:r.price,per:r.per,profitH:r.profitH,platesM:r.platesM,profitM:r.profitM}}));
 }
@@ -577,8 +578,8 @@ $('q').addEventListener('input',drawHist);
 $('hist').addEventListener('click',async e=>{
  const b=e.target.closest('button'),tr=e.target.closest('tr.q');
  if(b){const x=Q.find(q=>q.id===b.dataset.id);if(!x)return;
-  if(b.dataset.act==='load'){stash();job={name:x.name,file:x.file,plate:x.plate,items:x.items,sec:x.sec,lab:x.lab,work:x.work||0,parts:x.parts,g:+x.grams||0,fil:(x.fil||[]).map(f=>({type:f.type,color:f.color,name:f.name||'',g:+f.g||0})),objs:x.objs||[],set:x.set||{},notes:x.notes||''};$('plateRow').style.display='none';fillForm();$('msg').className='muted';$('msg').textContent='Loaded “'+x.name+'” with your current rates. The saved quote is unchanged.';offerBack();scrollTo({top:0,behavior:'smooth'})}
-  if(b.dataset.act==='print'){b.disabled=true;try{await addPrint(toPrint(x,(x.rates||{}).cur));b.textContent='Added to printed plates'}catch(err){b.disabled=false;b.textContent='Not saved. Try again'}}
+  if(b.dataset.act==='load'){stash();job={name:x.name,file:x.file,plate:x.plate,plates:x.plates||null,items:x.items,sec:x.sec,lab:x.lab,work:x.work||0,parts:x.parts,g:+x.grams||0,fil:(x.fil||[]).map(f=>({type:f.type,color:f.color,name:f.name||'',g:+f.g||0})),objs:x.objs||[],set:x.set||{},notes:x.notes||''};$('plateRow').style.display='none';fillForm();$('msg').className='muted';$('msg').textContent='Loaded “'+x.name+'” with your current rates. The saved quote is unchanged.';offerBack();scrollTo({top:0,behavior:'smooth'})}
+  if(b.dataset.act==='print'){b.disabled=true;try{const L=toPrints(x,(x.rates||{}).cur);await addPrint(L);b.textContent=addedMsg(L.length);$('csvMsg').textContent=''}catch(err){b.disabled=false;b.textContent='Not added';$('csvMsg').textContent=failMsg(err)}}
   if(b.dataset.act==='del'){if(b.dataset.sure){if(db){b.disabled=true;try{await db.doc('quotes/'+x.id).delete();$('csvMsg').textContent=''}catch(err){b.disabled=false;delete b.dataset.sure;b.textContent='Delete';$('csvMsg').textContent='Could not delete “'+x.name+'”. Check the connection and try again.'}}else{try{Q=lsEdit('pcc.quotes',a=>a.filter(q=>q.id!==x.id))}catch(err){$('csvMsg').textContent=err.message}drawHist()}}else{b.dataset.sure=1;b.textContent='Press again to delete'}}
   return}
  if(tr){open=open===tr.dataset.id?null:tr.dataset.id;drawHist()}
@@ -594,10 +595,26 @@ $('csv').addEventListener('click',async()=>{
 function localIso(t){const d=new Date(t);return new Date(d-d.getTimezoneOffset()*60000).toISOString()}
 function today(){return localIso(Date.now()).slice(0,10)}
 const toPrint=(x,cur)=>({savedAt:Date.now(),printedAt:today(),name:x.name||'Untitled job',notes:x.notes||'',file:x.file||'',plate:x.plate||'',items:x.items,sec:x.sec||0,grams:+x.grams||0,status:'printed',rev:+((x.res||{}).price)||0,cur:cur||'',res:x.res||{}});
-async function addPrint(rec){
- rec=JSON.parse(JSON.stringify(rec));
- if(db){await db.collection('prints').add(rec)}else{rec.id='p'+Date.now()+Math.random().toString(36).slice(2,6);P=lsEdit('pcc.prints',a=>[rec,...a]);drawPrints()}
+/* one log record per plate. The parts always add up to the job's own totals, also after the user corrected them:
+   time and grams follow each plate's slice result, items and what depends on them follow the object count */
+function toPrints(x,cur){
+ const one=toPrint(x,cur),L=x.plates;if(!L||L.length<2)return[one];
+ if(L.some(p=>!(p.sec>0))){const e=new Error('This file has no slice results, so time and grams per plate are unknown. Choose one plate at a time in “Plate”, enter its numbers and mark it as printed.');e.code='unsliced';throw e}
+ const sum=k=>L.reduce((a,p)=>a+num(p[k]),0),S=sum('sec'),G=sum('g'),N=sum('n'),q=x.res||{},cents=v=>Math.round(v*100)/100;
+ const raw=L.map(p=>x.items*(N?p.n/N:1/L.length)),items=raw.map(Math.floor);
+ raw.map((v,i)=>[v-items[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,x.items-items.reduce((a,b)=>a+b,0)).forEach(([,i])=>items[i]++);
+ let left=one.rev;const base=num(q.elec)+num(q.wear)+num(q.plastic);
+ return L.map((p,i)=>{const t=p.sec/S,g=G?num(p.g)/G:t,n=items[i]/x.items,r={elec:num(q.elec)*t,wear:num(q.wear)*t,labor:num(q.labor)/L.length,work:num(q.work)*n,plastic:num(q.plastic)*g,parts:num(q.parts)*n};
+  r.fail=base?num(q.fail)*(r.elec+r.wear+r.plastic)/base:0;
+  r.cost=r.elec+r.wear+r.labor+r.work+r.plastic+r.parts+r.fail;
+  const rev=i===L.length-1?cents(left):cents(one.rev*n);left-=rev;r.price=rev;r.markup=rev-r.cost;
+  return{...one,savedAt:one.savedAt+L.length-1-i,plate:p.plate,items:items[i],sec:one.sec*t,grams:one.grams*g,rev,res:r}})}
+async function addPrint(recs){
+ recs=JSON.parse(JSON.stringify(recs));
+ if(db){for(const r of recs)await db.collection('prints').add(r)}
+ else{recs.forEach((r,i)=>r.id='p'+Date.now()+i+Math.random().toString(36).slice(2,6));P=lsEdit('pcc.prints',a=>[...recs,...a]);drawPrints()}
 }
+const addedMsg=n=>n>1?'Added '+n+' printed plates':'Added to printed plates',failMsg=e=>e&&(e.code==='unsliced'||e.code==='quota_exceeded')?e.message:'Could not save. Try again.';
 async function putPrint(x,old){
  const t=x.updatedAt=Math.max(Date.now(),(old.updatedAt||0)+1),put=a=>a.map(p=>p.id===x.id?x:p);
  try{P=db?put(P):lsEdit('pcc.prints',put);$('pcsvMsg').textContent=''}catch(e){$('pcsvMsg').textContent=e.message}
@@ -615,7 +632,8 @@ async function delPrint(id){
   catch(e){if(gone&&!P.some(p=>p.id===id))P=[gone,...P];drawPrints();$('pcsvMsg').textContent='Could not delete “'+(gone?gone.name:'')+'”. Check the connection and try again.'}}
 }
 const pPct=x=>(x*100).toFixed(0)+'%';
-const pCost=p=>{const q=p.res||{};return p.status==='failed'?num(q.plastic)+num(q.elec)+num(q.wear)+num(q.labor):num(q.cost)};
+/* the failure margin is a pricing reserve: the log counts real failed plates instead, so it is left out here */
+const pCost=p=>{const q=p.res||{};return p.status==='failed'?num(q.plastic)+num(q.elec)+num(q.wear)+num(q.labor):num(q.cost)-num(q.fail)};
 const pProfit=p=>(p.status==='failed'?0:num(p.rev))-pCost(p);
 const monthLabel=m=>new Date(m+'-01T12:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'});
 function pList(){return P.filter(p=>PM==='all'||String(p.printedAt||'').slice(0,7)===PM).sort((a,b)=>String(b.printedAt).localeCompare(String(a.printedAt))||(b.savedAt||0)-(a.savedAt||0))}
@@ -645,7 +663,7 @@ function drawList(){
  const L=pList();
  if(!L.length){$('plist').innerHTML='<div class="empty">'+(P.length?'No printed plates in this period.':'No printed plates yet. Price a job above and press Mark as printed.')+'</div>';return}
  $('plist').innerHTML='<table class="stack"><thead><tr><th>Date</th><th>Job</th><th class="num">Items</th><th class="num">Time</th><th>Status</th><th>Revenue</th><th class="num">Cost</th><th class="num">Profit</th><th></th></tr></thead><tbody>'+L.map(p=>{const pr=pProfit(p),f=p.status==='failed';
-  return '<tr><td><input type="date" value="'+esc(p.printedAt)+'" data-pid="'+esc(p.id)+'" data-f="printedAt" aria-label="Date printed"></td><td>'+esc(p.name)+(p.notes?'<div class="small muted">'+esc(p.notes)+'</div>':'')+'</td><td class="num">'+esc(p.items)+'</td><td class="num">'+esc(dur(p.sec||0))+'</td>'+
+  return '<tr><td><input type="date" value="'+esc(p.printedAt)+'" data-pid="'+esc(p.id)+'" data-f="printedAt" aria-label="Date printed"></td><td>'+esc(p.name)+(p.plate&&p.plate!=='all'?'<div class="small muted">Plate '+esc(p.plate)+'</div>':'')+(p.notes?'<div class="small muted">'+esc(p.notes)+'</div>':'')+'</td><td class="num">'+esc(p.items)+'</td><td class="num">'+esc(dur(p.sec||0))+'</td>'+
   '<td><select data-pid="'+esc(p.id)+'" data-f="status" aria-label="Status"><option value="printed"'+(f?'':' selected')+'>Printed</option><option value="failed"'+(f?' selected':'')+'>Failed</option></select></td>'+
   '<td><input type="number" min="0" step="0.01" value="'+(+num(p.rev).toFixed(2))+'" data-pid="'+esc(p.id)+'" data-f="rev" aria-label="Revenue"'+(f?' disabled':'')+'></td>'+
   '<td class="num">'+esc(money(pCost(p)))+'</td><td class="num'+(pr<0?' neg':'')+'"><b>'+esc(money(pr))+'</b></td><td><button data-pdel="'+esc(p.id)+'">Delete</button></td></tr>'}).join('')+'</tbody></table>';
@@ -662,7 +680,7 @@ $('plist').addEventListener('focusout',e=>{if(!moved||e.target.dataset.f!=='prin
  drawPrints();if(k)$('plist').querySelector(k)?.focus()},150)});
 $('plist').addEventListener('click',e=>{const b=e.target.closest('button[data-pdel]');if(!b)return;if(b.dataset.sure)delPrint(b.dataset.pdel);else{b.dataset.sure=1;b.textContent='Press again'}});
 $('printBtn').addEventListener('click',async()=>{if(!formOk())return;const b=$('printBtn'),n=edits;b.disabled=true;
- try{await addPrint(toPrint(mkRec(),R.cur));saved(n);$('saved').innerHTML='Added to printed plates · <a href="#printedSec">Open log</a>'}catch(e){$('saved').textContent=e&&e.code==='quota_exceeded'?FULL:'Could not save. Try again.'}
+ try{const L=toPrints(mkRec(),R.cur);await addPrint(L);saved(n);$('saved').innerHTML=addedMsg(L.length)+' · <a href="#printedSec">Open log</a>'}catch(e){$('saved').textContent=failMsg(e)}
  b.disabled=false});
 $('pcsv').addEventListener('click',async()=>{
  const rows=[['date','job','notes','file','plate','status','items','print_h','filament_g','revenue','cost','profit','currency']].concat(pList().map(p=>[p.printedAt,p.name,p.notes,p.file,p.plate,p.status,p.items,(num(p.sec)/3600).toFixed(2),(+p.grams||0).toFixed(1),(p.status==='failed'?0:num(p.rev)).toFixed(2),pCost(p).toFixed(2),pProfit(p).toFixed(2),p.cur]));
