@@ -50,6 +50,7 @@ pre,.scroll{overflow-x:auto}
 .full{grid-column:1/-1}.f label>span.pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .u{position:relative}.u input{padding-right:46px}.u i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--mut);pointer-events:none}
 #plateRow{display:none}
+.ferr{color:light-dark(#c0341f,#ff9a8a);font-size:13px;margin-top:4px}.ferr.warn{color:var(--accInk)}.pm .ferr{flex-basis:100%;margin:0}input[aria-invalid=true]{border-color:#d23f31}
 .flab{display:block;font-size:14px;font-weight:500;margin-bottom:2px}
 .chips button{min-height:28px;padding:0 4px;border:0;background:none;font-size:18px;line-height:1;color:var(--mut)}
 </style>
@@ -67,12 +68,12 @@ pre,.scroll{overflow-x:auto}
     <div class="f">
      <label class="full" id="plateRow"><span>Plate</span><select id="plate"></select></label>
      <label class="full"><span>Job name</span><input id="j_name" autocomplete="off"></label>
-     <label class="full"><span>Print time</span><span class="pair"><span class="u"><input id="j_d" type="number" min="0" step="1" inputmode="numeric"><i>d</i></span><span class="u"><input id="j_h" type="number" min="0" step="1" inputmode="numeric"><i>h</i></span><span class="u"><input id="j_m" type="number" min="0" step="1" inputmode="numeric"><i>min</i></span></span></label>
-     <label><span>Filament used</span><span class="u"><input id="j_g" type="number" min="0" step="0.1" inputmode="decimal"><i>g</i></span></label>
-     <label><span>Items in this print</span><input id="j_items" type="number" min="1" step="1" inputmode="numeric"></label>
-     <label><span>Labor per print (setup, removal)</span><span class="u"><input id="j_lab" type="number" min="0" step="1" inputmode="numeric"><i>min</i></span></label>
-     <label><span>Extra work per item</span><span class="u"><input id="j_work" type="number" min="0" step="1" inputmode="numeric"><i>min</i></span><span class="small muted" id="workEur"></span></label>
-     <label><span>Extra parts per item</span><span class="u"><input id="j_parts" type="number" min="0" step="0.01" inputmode="decimal"><i class="cur">€</i></span></label>
+     <label class="full"><span>Print time</span><span class="pair"><span class="u"><input id="j_d" type="text" inputmode="decimal" autocomplete="off"><i>d</i></span><span class="u"><input id="j_h" type="text" inputmode="decimal" autocomplete="off"><i>h</i></span><span class="u"><input id="j_m" type="text" inputmode="decimal" autocomplete="off"><i>min</i></span></span></label>
+     <label><span>Filament used</span><span class="u"><input id="j_g" type="text" inputmode="decimal" autocomplete="off"><i>g</i></span></label>
+     <label><span>Items in this print</span><input id="j_items" type="text" inputmode="numeric" autocomplete="off"></label>
+     <label><span>Labor per print (setup, removal)</span><span class="u"><input id="j_lab" type="text" inputmode="decimal" autocomplete="off"><i>min</i></span></label>
+     <label><span>Extra work per item</span><span class="u"><input id="j_work" type="text" inputmode="decimal" autocomplete="off"><i>min</i></span><span class="small muted" id="workEur"></span></label>
+     <label><span>Extra parts per item</span><span class="u"><input id="j_parts" type="text" inputmode="decimal" autocomplete="off"><i class="cur">€</i></span></label>
      <label><span>Notes</span><input id="j_notes" autocomplete="off" placeholder="Customer, colour, order no."></label>
      <div class="full" id="filWrap" hidden><span class="flab">Filaments in this job <span class="muted small">(kept with the quote; remove any not used)</span></span><div class="chips" id="filChips"></div></div>
     </div>
@@ -126,7 +127,7 @@ pre,.scroll{overflow-x:auto}
     <div class="clab">Sale price</div>
     <div class="total" id="t_total">–</div>
     <div class="per" id="t_per"></div>
-    <div class="pm"><div class="seg" role="group" aria-label="Price target"><button type="button" data-mode="markup" aria-pressed="true">Markup</button><button type="button" data-mode="profit" aria-pressed="false">Profit / item</button><button type="button" data-mode="price" aria-pressed="false">Price / item</button></div><label class="u pmv"><input id="pm_val" type="number" min="0" step="1" inputmode="decimal" aria-label="Price target value"><i id="pm_unit">%</i></label></div>
+    <div class="pm"><div class="seg" role="group" aria-label="Price target"><button type="button" data-mode="markup" aria-pressed="true">Markup</button><button type="button" data-mode="profit" aria-pressed="false">Profit / item</button><button type="button" data-mode="price" aria-pressed="false">Price / item</button></div><label class="u pmv"><input id="pm_val" type="text" inputmode="decimal" autocomplete="off" aria-label="Price target value"><i id="pm_unit">%</i></label></div>
     <label class="rndl"><span class="small muted">Round price per item up to</span><select id="rnd"><option value="off">no rounding</option><option value="4999">.49 or .99</option><option value="99">.99</option></select></label>
     <div class="earn" id="t_earn"></div>
     <details class="rowsd" data-ui="bd"><summary>Cost breakdown</summary><div class="rows" id="t_rows"></div></details>
@@ -152,14 +153,14 @@ pre,.scroll{overflow-x:auto}
   <h2>Your rates</h2>
   <p class="hint">Saved automatically. Every quote keeps a copy of the rates it used, so old prices stay accurate after you change these.</p>
   <div class="rates" id="rates">
-   <label><span>Electricity, per kWh</span><span class="u"><input data-k="kwh" type="number" step="0.001" min="0" inputmode="decimal"><i class="cur">€</i></span></label>
-   <label><span>Printer power</span><span class="u"><input data-k="kw" type="number" step="0.01" min="0" inputmode="decimal"><i>kW</i></span></label>
-   <label><span>Printer wear, per hour</span><span class="u"><input data-k="wear" type="number" step="0.01" min="0" inputmode="decimal"><i class="cur">€</i></span></label>
-   <label><span>Labor, per hour</span><span class="u"><input data-k="labor" type="number" step="0.5" min="0" inputmode="decimal"><i class="cur">€</i></span></label>
-   <label><span>Filament, per kg</span><span class="u"><input data-k="def" type="number" step="0.01" min="0" inputmode="decimal"><i class="cur">€</i></span></label>
-   <label><span>Printer hours per month</span><span class="u"><input data-k="hm" type="number" step="1" min="0" max="744" inputmode="decimal"><i>h</i></span></label>
-   <label><span>Minimum profit per print hour</span><span class="u"><input data-k="minh" type="number" step="0.1" min="0" inputmode="decimal"><i class="cur">€</i></span></label>
-   <label><span>Failure margin</span><span class="u"><input data-k="fail" type="number" step="1" min="0" inputmode="decimal"><i>%</i></span></label>
+   <label><span>Electricity, per kWh</span><span class="u"><input data-k="kwh" type="text" inputmode="decimal" autocomplete="off"><i class="cur">€</i></span></label>
+   <label><span>Printer power</span><span class="u"><input data-k="kw" type="text" inputmode="decimal" autocomplete="off"><i>kW</i></span></label>
+   <label><span>Printer wear, per hour</span><span class="u"><input data-k="wear" type="text" inputmode="decimal" autocomplete="off"><i class="cur">€</i></span></label>
+   <label><span>Labor, per hour</span><span class="u"><input data-k="labor" type="text" inputmode="decimal" autocomplete="off"><i class="cur">€</i></span></label>
+   <label><span>Filament, per kg</span><span class="u"><input data-k="def" type="text" inputmode="decimal" autocomplete="off"><i class="cur">€</i></span></label>
+   <label><span>Printer hours per month</span><span class="u"><input data-k="hm" type="text" inputmode="decimal" autocomplete="off"><i>h</i></span></label>
+   <label><span>Minimum profit per print hour</span><span class="u"><input data-k="minh" type="text" inputmode="decimal" autocomplete="off"><i class="cur">€</i></span></label>
+   <label><span>Failure margin</span><span class="u"><input data-k="fail" type="text" inputmode="decimal" autocomplete="off"><i>%</i></span></label>
    <label><span>Currency</span><input data-k="cur" maxlength="4"></label>
   </div>
   <div class="acts" style="align-items:center"><button id="bkExp">Back up all data</button><button id="bkImp">Restore from backup</button><input type="file" id="bkFile" accept=".json,application/json" hidden><span id="bkMsg" class="hint" style="margin:0"></span></div>
@@ -184,7 +185,7 @@ tr.det td{background:light-dark(#f7fafc,#0f1f34)}
 <section class="band sec" style="padding-top:0">
  <div class="wrap">
   <div class="hbar"><h2>Saved quotes</h2><span style="display:flex;gap:8px;flex-wrap:wrap"><input id="q" type="search" placeholder="Search jobs and notes"><button id="csv">Export CSV</button></span></div>
-  <div id="hist"></div>
+  <div id="hist" class="scroll"></div>
   <p id="csvMsg" class="hint"></p>
  </div>
 </section>
@@ -237,8 +238,8 @@ let job={name:'Example job',file:'',plate:'',items:6,sec:28.75*3600,lab:+R.jlab|
 
 const pos=v=>Math.max(0,num(v));
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
-const money=n=>(isFinite(n)?n:0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(R.cur||'');
-const moneyR=(n,c)=>(isFinite(n)?n:0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(c||'');
+const money=n=>(isFinite(n)?+n:0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(R.cur||'');
+const moneyR=(n,c)=>(isFinite(n)?+n:0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+(c||'');
 const dur=s=>{s=Math.round(s/60);const d=Math.floor(s/1440),h=Math.floor(s%1440/60),m=s%60;return (d?d+'d ':'')+(d||h?h+'h ':'')+m+'m'};
 const parseDur=s=>{let t=0;for(const m of String(s).matchAll(/(\d+(?:\.\d+)?)\s*([dhms])/g))t+=m[1]*{d:86400,h:3600,m:60,s:1}[m[2]];return t};
 const gSum=()=>num(job.g);
@@ -263,6 +264,7 @@ function calc(){
  r.platesM=h>0?Math.floor(num(R.hm)/h):0;r.profitM=r.platesM*r.markup;r.salesM=r.platesM*r.price;
  return r;
 }
+const mode=()=>R.mode==='profit'||R.mode==='price'?R.mode:'markup',mkey=()=>({markup:'markup',profit:'profit',price:'pitem'}[mode()]);
 function ticket(){
  res=calc();const r=res;
  document.querySelectorAll('.cur').forEach(e=>e.textContent=R.cur||'');
@@ -272,10 +274,9 @@ function ticket(){
  $('t_cper').textContent=money(r.cost/r.items)+' per item × '+r.items+(num(R.fail)?', incl. failure margin':'');
  $('workEur').textContent='= '+money(num(job.work)/60*num(R.labor))+' per item at your labor rate';
  $('t_per').innerHTML='<b>'+esc(money(r.per))+'</b> per item × '+r.items;
- const md=R.mode==='profit'||R.mode==='price'?R.mode:'markup',mkey={markup:'markup',profit:'profit',price:'pitem'}[md];
+ const md=mode();
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===md)));
  $('pm_unit').textContent=md==='markup'?'%':(R.cur||'');
- if(document.activeElement!==$('pm_val'))$('pm_val').value=num(R[mkey]);
  $('rnd').value=R.round||'off';$('rnd').disabled=md==='price';
  $('sb_cost').textContent=money(r.cost);$('sb_sale').textContent=money(r.price);
  {const pi=r.markup/r.items,pc=r.cost>0?r.markup/r.cost*100:0;
@@ -297,6 +298,11 @@ function ticket(){
  const s=job.set||{},o=groupObjs(job.objs);
  {const W=checks();$('t_warn').innerHTML=W.length?'<div class="chk"><h3>Checks</h3><ul>'+W.map(x=>'<li class="'+x.l+'">'+esc(x.t)+'</li>').join('')+'</ul></div>':(job.cfg?'<div class="chk ok">Print settings look normal.</div>':'')}
  $('t_meta').textContent=[o?'Objects: '+o:'',s.printer,s.process,s.layer?'layer '+s.layer+' mm':'',s.infill?'infill '+s.infill:'',s.walls?s.walls+' walls':''].filter(Boolean).join(' · ');
+ const bad=NUMS.find(numErr);
+ if(bad){/* no price while a field is wrong */
+  ['t_total','t_cost','sb_cost','sb_sale'].forEach(i=>$(i).textContent='–');
+  ['t_cper','workEur','t_earn','t_cap','t_rows','t_warn'].forEach(i=>$(i).textContent='');
+  $('t_capsum').textContent='Printer ceiling · –';$('t_per').textContent=fixMsg(bad)}
 }
 function checks(){
  const W=[],w=t=>W.push({l:'w',t}),n=t=>W.push({l:'n',t}),c=job.cfg,g=gSum(),items=Math.max(1,job.items|0);
@@ -347,22 +353,69 @@ function checks(){
 function groupObjs(a){if(!a||!a.length)return'';const m={};a.forEach(n=>m[n]=(m[n]||0)+1);return Object.entries(m).map(([n,c])=>c>1?n+' ×'+c:n).join(', ')}
 
 function fillForm(){
- const mm=Math.round(job.sec/60);
- $('j_name').value=job.name;$('j_items').value=job.items;$('j_d').value=Math.floor(mm/1440);$('j_h').value=Math.floor(mm%1440/60);$('j_m').value=mm%60;
- $('j_g').value=+gSum().toFixed(2);drawFil();$('j_lab').value=job.lab;$('j_work').value=job.work||0;$('j_parts').value=job.parts;$('j_notes').value=job.notes;ticket();
+ const mm=Math.round(job.sec/60),v=x=>x??'',t=x=>isFinite(mm)?x:'';
+ $('j_name').value=job.name;$('j_items').value=v(job.items);$('j_d').value=t(Math.floor(mm/1440));$('j_h').value=t(Math.floor(mm%1440/60));$('j_m').value=t(mm%60);
+ $('j_g').value=+gSum().toFixed(2);drawFil();$('j_lab').value=v(job.lab);$('j_work').value=job.work||0;$('j_parts').value=v(job.parts);$('j_notes').value=job.notes;NUMS.forEach(markNum);ticket();
 }
-const bind=(id,fn)=>$(id).addEventListener('input',e=>{fn(e.target.value);ticket();$('saved').textContent=''});
-bind('j_name',v=>job.name=v);bind('j_items',v=>job.items=Math.max(1,Math.round(num(v))));bind('j_notes',v=>job.notes=v);
+/* unsaved work: edits counts changes to the job, cleanAt is the count at the last save or load */
+let edits=0,cleanAt=0,plateSel='all',back=null;
+const saved=n=>{cleanAt=Math.max(cleanAt,n)};
+addEventListener('beforeunload',e=>{if(edits!==cleanAt)e.preventDefault()});
+/* call just before the job is replaced: keeps an unsaved one so it can be brought back */
+function stash(){
+ if(edits!==cleanAt)back={job:{...job,fil:[...job.fil]},parsed,sel:plateSel,opts:$('plate').innerHTML,show:$('plateRow').style.display};
+ cleanAt=edits}
+function offerBack(){
+ if(!back)return;const b=document.createElement('button'),n=back.job.name||'Untitled job';b.type='button';
+ b.textContent='Bring back unsaved “'+(n.length>40?n.slice(0,40)+'…':n)+'”';
+ b.addEventListener('click',()=>{const s=back;back=null;stash();job=s.job;parsed=s.parsed;plateSel=s.sel;
+  $('plate').innerHTML=s.opts;$('plate').value=String(s.sel);$('plateRow').style.display=s.show;edits++;fillForm();
+  $('msg').className='muted';$('msg').textContent='Your unsaved job is back.';offerBack()});
+ $('msg').append(' ',b)}
+
+const bind=(id,fn)=>$(id).addEventListener('input',e=>{edits++;fn(e.target.value);ticket();$('saved').textContent=''});
+bind('j_name',v=>job.name=v);bind('j_notes',v=>job.notes=v);
+/* number fields: a wrong value is marked next to the field, never reaches the job or rates, and hides the price */
+const NUMS=[...document.querySelectorAll('[id^=j_][inputmode],#pm_val,[data-k][inputmode]')];
+const RULE={j_items:[n=>n>=1&&(n|0)===n,'Enter a whole number, 1 or more.'],kw:[n=>n>0,'Enter a number above 0.'],
+ hm:[n=>n>=0&&n<=744,'Enter a number from 0 to 744.'],fail:[n=>n>=0&&n<=100,'Enter a number from 0 to 100.']};
+const valErr=(k,v)=>{const t=String(v??'').trim(),[ok,msg]=RULE[k]||[n=>n>=0,'Enter a number, 0 or more.'];
+ return /^[+-]?(\d+([.,]\d*)?|[.,]\d+)(e[+-]?\d+)?$/i.test(t)&&isFinite(t.replace(',','.'))&&ok(num(t))?'':msg};
+/* print time: an empty box counts as 0, but the three together must be above 0 */
+const TIME=['j_d','j_h','j_m'],timeErr=id=>$(id).value.trim()?valErr(id,$(id).value):'';
+const numErr=el=>!TIME.includes(el.id)?valErr(el.dataset.k||el.id,el.value):
+ timeErr(el.id)||(TIME.some(timeErr)||TIME.some(id=>num($(id).value)>0)?'':'Enter a print time above 0.');
+const fieldName=el=>el.id==='pm_val'?document.querySelector('[data-mode][aria-pressed=true]').textContent:el.closest('label').querySelector('span').textContent;
+function markNum(el){
+ const box=el.closest('.pm')||el.closest('label'),ins=[...box.querySelectorAll('input')],er=ins.map(numErr).find(Boolean);let s=box.querySelector('.ferr');
+ const t=er||(el.dataset.k==='kw'&&num(el.value)>2?'Looks like watts. Enter kilowatts: 350 W = 0.35 kW.':'');
+ if(!t)s?.remove();
+ else{if(!s){s=document.createElement('span');s.id=(el.id||'r_'+el.dataset.k)+'_err';s.setAttribute('role','alert');box.append(s)}
+  s.className=er?'ferr':'ferr warn';if(s.textContent!==t)s.textContent=t}
+ for(const i of ins){
+  if(numErr(i))i.setAttribute('aria-invalid','true');else i.removeAttribute('aria-invalid');
+  if(t)i.setAttribute('aria-describedby',s.id);else i.removeAttribute('aria-describedby')}
+ return !numErr(el)}
+const fixMsg=el=>'Fix “'+fieldName(el)+'” first.';
+function formOk(){const el=NUMS.find(numErr);if(!el)return true;el.focus();$('saved').textContent=fixMsg(el);return false}
+const bindNum=(id,fn)=>$(id).addEventListener('input',e=>{edits++;if(markNum(e.target))fn(e.target.value);ticket();$('saved').textContent=''});
+bindNum('j_items',v=>job.items=num(v));
 const setT=()=>job.sec=pos($('j_d').value)*86400+pos($('j_h').value)*3600+pos($('j_m').value)*60;
-bind('j_d',setT);bind('j_h',setT);bind('j_m',setT);
-bind('j_lab',v=>{job.lab=pos(v);R.jlab=job.lab;saveRates()});bind('j_work',v=>{job.work=pos(v);R.jwork=job.work;saveRates()});bind('j_parts',v=>{job.parts=pos(v);R.jparts=job.parts;saveRates()});
+bindNum('j_d',setT);bindNum('j_h',setT);bindNum('j_m',setT);
+bindNum('j_lab',v=>{job.lab=pos(v);R.jlab=job.lab;saveRates()});bindNum('j_work',v=>{job.work=pos(v);R.jwork=job.work;saveRates()});bindNum('j_parts',v=>{job.parts=pos(v);R.jparts=job.parts;saveRates()});
 const okCol=c=>/^#[0-9a-f]{6}/i.test(c||'')?c.slice(0,7):'#9aa7b4';
+let filGone=[];/* removed filaments, last one first to come back */
 function drawFil(){
- $('filWrap').hidden=!job.fil.length;
- $('filChips').innerHTML=job.fil.map((f,i)=>'<span class="chip"><span class="dot" style="background:'+okCol(f.color)+'"></span>'+esc(f.name||f.type)+'<button type="button" aria-label="Remove filament" data-fx="'+i+'">×</button></span>').join('');
+ filGone=filGone.filter(x=>x.from===job.fil);const u=filGone[filGone.length-1];
+ $('filWrap').hidden=!job.fil.length&&!u;
+ $('filChips').innerHTML=job.fil.map((f,i)=>'<span class="chip"><span class="dot" style="background:'+okCol(f.color)+'"></span>'+esc(f.name||f.type)+'<button type="button" aria-label="Remove filament" data-fx="'+i+'">×</button></span>').join('')+(u?'<button type="button" data-fundo style="font-size:13px;text-decoration:underline">Undo: '+esc(u.f.name||u.f.type)+'</button>':'');
 }
-bind('j_g',v=>job.g=pos(v));
-$('filChips').addEventListener('click',e=>{const x=e.target.dataset.fx;if(x==null)return;job.fil.splice(+x,1);drawFil();ticket()});
+bindNum('j_g',v=>job.g=pos(v));
+$('filChips').addEventListener('click',e=>{const x=e.target.dataset.fx;
+ if(e.target.matches('[data-fundo]')){const u=filGone.pop();job.fil.splice(u.i,0,u.f)}
+ else if(x!=null)filGone.push({from:job.fil,i:+x,f:job.fil.splice(+x,1)[0]});
+ else return;
+ edits++;drawFil();ticket();$('filChips').querySelector('[data-fundo]')?.focus()});
 
 /* ---------- file reading ---------- */
 const PICK=c=>{const v=k=>{let x=c[k];if(Array.isArray(x))x=[...new Set(x)].join(', ');return x==null?'':String(x).replace(/"/g,'').replace(/;/g,', ').trim()};
@@ -408,6 +461,7 @@ async function readGcode(f){
  return{file:f.name,plates:[{idx:'',sec:tm?parseDur(tm[1]):0,fil,objs}],set:PICK(cfg),cfg};
 }
 function applyPlate(i){
+ plateSel=i;
  const ps=i==='all'?parsed.plates:[parsed.plates[i]],m={};
  ps.forEach(p=>p.fil.forEach(f=>{const k=f.type+f.color+(f.name||'');m[k]=m[k]?{...m[k],g:m[k].g+f.g}:{...f}}));
  /* a different file is a different job: do not carry the old customer's notes over */
@@ -425,13 +479,15 @@ function applyPlate(i){
 async function load(f){
  const msg=$('msg');msg.className='muted';msg.textContent='Reading '+f.name+'…';
  try{
-  parsed=/\.3mf$/i.test(f.name)?await read3mf(f):/\.(gcode|gco)$/i.test(f.name)?await readGcode(f):(()=>{throw new Error('Use a .gcode.3mf or .gcode file.')})();
+  const next=/\.3mf$/i.test(f.name)?await read3mf(f):/\.(gcode|gco)$/i.test(f.name)?await readGcode(f):(()=>{throw new Error('Use a .gcode.3mf or .gcode file.')})();
+  stash();parsed=next;
   const pr=$('plateRow');
   if(parsed.plates.length>1){$('plate').innerHTML='<option value="all">All plates</option>'+parsed.plates.map((p,i)=>'<option value="'+i+'">Plate '+esc(p.idx)+(p.pname?' · '+esc(p.pname):'')+(p.unsliced?' · '+p.objs.length+' objects':' · '+esc(dur(p.sec)))+'</option>').join('');pr.style.display='block';applyPlate('all')}
   else{pr.style.display='none';applyPlate(0)}
  }catch(e){msg.className='err';msg.textContent=e.message||String(e)}
+ offerBack();
 }
-$('plate').addEventListener('change',e=>applyPlate(e.target.value==='all'?'all':+e.target.value));
+$('plate').addEventListener('change',e=>{const v=e.target.value;stash();applyPlate(v==='all'?'all':+v);offerBack()});
 $('file').addEventListener('change',e=>{if(e.target.files[0])load(e.target.files[0]);e.target.value=''});
 let dc=0;const drop=$('drop');
 addEventListener('dragenter',e=>{e.preventDefault();dc++;drop.classList.add('over')});
@@ -442,12 +498,15 @@ addEventListener('drop',e=>{e.preventDefault();dc=0;drop.classList.remove('over'
 /* ---------- rates ---------- */
 let rt=null;
 function saveRates(){lsSet('pcc.rates',R);clearTimeout(rt);rt=setTimeout(async()=>{if(db){try{await db.doc('settings/rates').set(JSON.parse(JSON.stringify(R)))}catch(e){}}},700)}
-function fillRates(){document.querySelectorAll('[data-k]').forEach(i=>{i.value=R[i.dataset.k]??''})}
-$('rates').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;R[k]=k==='cur'?e.target.value:pos(e.target.value);ticket();drawPrints();saveRates()});
+function fillPm(){$('pm_val').value=R[mkey()]??'';markNum($('pm_val'))}
+function fillRates(){document.querySelectorAll('[data-k]').forEach(i=>{i.value=R[i.dataset.k]??'';if(i.dataset.k!=='cur')markNum(i)});fillPm()}
+$('rates').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;$('saved').textContent='';
+ if(k==='cur')R.cur=e.target.value;else if(markNum(e.target))R[k]=num(e.target.value);else{ticket();return}
+ ticket();drawPrints();saveRates()});
 
-$('pm_val').addEventListener('input',e=>{R[{profit:'profit',price:'pitem'}[R.mode]||'markup']=pos(e.target.value);ticket();saveRates();$('saved').textContent=''});
+$('pm_val').addEventListener('input',e=>{if(markNum(e.target)){R[mkey()]=num(e.target.value);saveRates()}ticket();$('saved').textContent=''});
 $('rnd').addEventListener('change',e=>{R.round=e.target.value;ticket();saveRates();$('saved').textContent=''});
-document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{R.mode=b.dataset.mode;ticket();saveRates();$('saved').textContent=''}));
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{R.mode=b.dataset.mode;fillPm();ticket();saveRates();$('saved').textContent=''}));
 
 /* ---------- files out ---------- */
 async function saveFile(filename,data,type){
@@ -471,10 +530,11 @@ function mkRec(){
 const keep=()=>{try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}};
 $('saveBtn').addEventListener('click',keep);$('printBtn').addEventListener('click',keep);
 $('saveBtn').addEventListener('click',async()=>{
- const b=$('saveBtn');b.disabled=true;
+ if(!formOk())return;
+ const b=$('saveBtn'),n=edits;b.disabled=true;
  const rec=mkRec();
  try{if(db)await db.collection('quotes').add(rec);else{rec.id='l'+rec.savedAt;Q=lsEdit('pcc.quotes',a=>[rec,...a]);drawHist()}
-  $('saved').textContent='Saved '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+  saved(n);$('saved').textContent='Saved '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
  catch(e){$('saved').textContent=e&&e.code==='quota_exceeded'?FULL:'Could not save. Try again.'}
  b.disabled=false;
 });
@@ -487,9 +547,10 @@ function drawHist(){
   if(open===x.id)h+='<tr class="det"><td colspan="8">'+detail(x)+'</td></tr>';return h}).join('')+'</tbody></table>';
 }
 function detail(x){
- const c=(x.rates||{}).cur,r=x.res||{},R0=x.rates||{},s=x.set||{},kv=a=>'<div class="kv">'+a.filter(p=>p[1]!==''&&p[1]!=null).map(p=>'<span>'+esc(p[0])+'</span><span class="num">'+esc(p[1])+'</span>').join('')+'</div>';
+ const c=(x.rates||{}).cur,r=x.res||{},R0=x.rates||{},s=x.set||{},kv=a=>'<div class="kv">'+a.filter(p=>p[1]!==''&&p[1]!=null).map(p=>'<span>'+esc(p[0])+'</span><span class="num'+(p[2]?' ferr':'')+'">'+esc(p[1])+(p[2]?' (check)':'')+'</span>').join('')+'</div>';
+ const odd=k=>R0[k]!==undefined&&!!valErr(k,R0[k]),m0={profit:'profit',price:'pitem'}[R0.mode]||'markup';
  return '<div class="dgrid"><div><h4>Breakdown</h4>'+kv([['Filament',moneyR(r.plastic,c)],['Electricity',moneyR(r.elec,c)],['Printer wear',moneyR(r.wear,c)],['Labor per print ('+x.lab+' min)',moneyR(r.labor,c)],['Extra work ('+(x.work||0)+' min/item)',r.work?moneyR(r.work,c):''],['Extra parts',moneyR(r.parts,c)],['Failure margin',r.fail?moneyR(r.fail,c):''],['Your cost',moneyR(r.cost,c)],[(R0.mode==='profit'||R0.mode==='price'?(r.markup<0?'Loss':'Profit'):'Markup'),r.markup?moneyR(r.markup,c):''],['Sale price',moneyR(r.price,c)],['Profit per print hour',r.profitH!=null?moneyR(r.profitH,c)+'/h':''],['Plates per month',r.platesM!=null?String(r.platesM):''],['Profit per month',r.profitM!=null?moneyR(r.profitM,c):'']])+'</div>'+
- '<div><h4>Rates used</h4>'+kv([['Electricity',moneyR(R0.kwh,c)+'/kWh'],['Printer power',R0.kw+' kW'],['Wear',moneyR(R0.wear,c)+'/h'],['Labor',moneyR(R0.labor,c)+'/h'],['Failure / '+(R0.mode==='profit'?'profit':R0.mode==='price'?'price':'markup'),(R0.fail||0)+'% / '+(R0.mode==='profit'?moneyR(R0.profit,c)+' per item':R0.mode==='price'?moneyR(R0.pitem,c)+' per item':(R0.markup||0)+'%')+(R0.round&&R0.round!=='off'?', rounded':'')],['Filament',R0.def!=null?moneyR(R0.def,c)+'/kg':'']])+'</div>'+
+ '<div><h4>Rates used</h4>'+kv([['Electricity',moneyR(R0.kwh,c)+'/kWh',odd('kwh')],['Printer power',R0.kw===undefined?'':(R0.kw??'–')+' kW',odd('kw')],['Wear',moneyR(R0.wear,c)+'/h',odd('wear')],['Labor',moneyR(R0.labor,c)+'/h',odd('labor')],['Failure / '+(R0.mode==='profit'?'profit':R0.mode==='price'?'price':'markup'),(R0.fail||0)+'% / '+(R0.mode==='profit'?moneyR(R0.profit,c)+' per item':R0.mode==='price'?moneyR(R0.pitem,c)+' per item':(R0.markup||0)+'%')+(R0.round&&R0.round!=='off'?', rounded':''),odd('fail')||odd(m0)],['Filament',R0.def!==undefined?moneyR(R0.def,c)+'/kg':'',odd('def')]])+'</div>'+
  ((x.warn||[]).length?'<div><h4>Checks when saved</h4><div class="small">'+x.warn.map(esc).join('<br>')+'</div></div>':'')+'<div><h4>Slicer settings</h4>'+kv([['File',x.file||'entered by hand'],['Plate',x.plate],['Printer',s.printer],['Process',s.process],['Filaments',(x.fil||[]).map(f=>f.name||f.type).join(', ')||s.filament],['Layer height',s.layer],['Infill',s.infill&&(s.infill+(s.pattern?' '+s.pattern:''))],['Walls',s.walls],['Supports',{'1':'yes','true':'yes','0':'no','false':'no'}[s.supports]||s.supports],['Nozzle',s.nozzle],['Objects',groupObjs(x.objs)]])+'</div></div>'+
  '<div class="acts"><button data-act="load" data-id="'+esc(x.id)+'">Load into calculator</button><button data-act="print" data-id="'+esc(x.id)+'">Mark as printed</button><button data-act="del" data-id="'+esc(x.id)+'">Delete</button></div>';
 }
@@ -497,9 +558,9 @@ $('q').addEventListener('input',drawHist);
 $('hist').addEventListener('click',async e=>{
  const b=e.target.closest('button'),tr=e.target.closest('tr.q');
  if(b){const x=Q.find(q=>q.id===b.dataset.id);if(!x)return;
-  if(b.dataset.act==='load'){job={name:x.name,file:x.file,plate:x.plate,items:x.items,sec:x.sec,lab:x.lab,work:x.work||0,parts:x.parts,g:+x.grams||0,fil:(x.fil||[]).map(f=>({type:f.type,color:f.color,name:f.name||'',g:+f.g||0})),objs:x.objs||[],set:x.set||{},notes:x.notes||''};$('plateRow').style.display='none';fillForm();$('msg').className='muted';$('msg').textContent='Loaded “'+x.name+'” with your current rates. The saved quote is unchanged.';scrollTo({top:0,behavior:'smooth'})}
+  if(b.dataset.act==='load'){stash();job={name:x.name,file:x.file,plate:x.plate,items:x.items,sec:x.sec,lab:x.lab,work:x.work||0,parts:x.parts,g:+x.grams||0,fil:(x.fil||[]).map(f=>({type:f.type,color:f.color,name:f.name||'',g:+f.g||0})),objs:x.objs||[],set:x.set||{},notes:x.notes||''};$('plateRow').style.display='none';fillForm();$('msg').className='muted';$('msg').textContent='Loaded “'+x.name+'” with your current rates. The saved quote is unchanged.';offerBack();scrollTo({top:0,behavior:'smooth'})}
   if(b.dataset.act==='print'){b.disabled=true;try{await addPrint(toPrint(x,(x.rates||{}).cur));b.textContent='Added to printed plates'}catch(err){b.disabled=false;b.textContent='Not saved. Try again'}}
-  if(b.dataset.act==='del'){if(b.dataset.sure){if(db){try{await db.doc('quotes/'+x.id).delete()}catch(err){}}else{try{Q=lsEdit('pcc.quotes',a=>a.filter(q=>q.id!==x.id))}catch(err){$('csvMsg').textContent=err.message}drawHist()}}else{b.dataset.sure=1;b.textContent='Press again to delete'}}
+  if(b.dataset.act==='del'){if(b.dataset.sure){if(db){b.disabled=true;try{await db.doc('quotes/'+x.id).delete();$('csvMsg').textContent=''}catch(err){b.disabled=false;delete b.dataset.sure;b.textContent='Delete';$('csvMsg').textContent='Could not delete “'+x.name+'”. Check the connection and try again.'}}else{try{Q=lsEdit('pcc.quotes',a=>a.filter(q=>q.id!==x.id))}catch(err){$('csvMsg').textContent=err.message}drawHist()}}else{b.dataset.sure=1;b.textContent='Press again to delete'}}
   return}
  if(tr){open=open===tr.dataset.id?null:tr.dataset.id;drawHist()}
 });
@@ -518,17 +579,21 @@ async function addPrint(rec){
  rec=JSON.parse(JSON.stringify(rec));
  if(db){await db.collection('prints').add(rec)}else{rec.id='p'+Date.now()+Math.random().toString(36).slice(2,6);P=lsEdit('pcc.prints',a=>[rec,...a]);drawPrints()}
 }
-async function putPrint(x){
- x.updatedAt=Date.now();const put=a=>a.map(p=>p.id===x.id?x:p);
+async function putPrint(x,old){
+ const t=x.updatedAt=Math.max(Date.now(),(old.updatedAt||0)+1),put=a=>a.map(p=>p.id===x.id?x:p);
  try{P=db?put(P):lsEdit('pcc.prints',put);$('pcsvMsg').textContent=''}catch(e){$('pcsvMsg').textContent=e.message}
  drawStats();
- if(db){try{const {id,...rest}=x;await db.doc('prints/'+id).set(JSON.parse(JSON.stringify(rest)))}catch(e){}}
+ if(db){try{const {id,...rest}=x;await db.doc('prints/'+id).set(JSON.parse(JSON.stringify(rest)))}
+  catch(e){/* show the stored values again, unless the plate was changed once more meanwhile */
+   if(P.some(p=>p.id===x.id&&p.updatedAt===t)){P=P.map(p=>p.id===x.id?old:p);drawPrints()}
+   $('pcsvMsg').textContent='Change to “'+x.name+'” was not saved. Check the connection and try again.'}}
 }
 async function delPrint(id){
- const cut=a=>a.filter(p=>p.id!==id);
+ const cut=a=>a.filter(p=>p.id!==id),gone=P.find(p=>p.id===id);
  try{P=db?cut(P):lsEdit('pcc.prints',cut)}catch(e){$('pcsvMsg').textContent=e.message}
  drawPrints();
- if(db){try{await db.doc('prints/'+id).delete()}catch(e){}}
+ if(db){try{await db.doc('prints/'+id).delete();$('pcsvMsg').textContent=''}
+  catch(e){if(gone&&!P.some(p=>p.id===id))P=[gone,...P];drawPrints();$('pcsvMsg').textContent='Could not delete “'+(gone?gone.name:'')+'”. Check the connection and try again.'}}
 }
 const pPct=x=>(x*100).toFixed(0)+'%';
 const pCost=p=>{const q=p.res||{};return p.status==='failed'?num(q.plastic)+num(q.elec)+num(q.wear)+num(q.labor):num(q.cost)};
@@ -567,9 +632,9 @@ function drawList(){
   '<td class="num">'+esc(money(pCost(p)))+'</td><td class="num'+(pr<0?' neg':'')+'"><b>'+esc(money(pr))+'</b></td><td><button data-pdel="'+esc(p.id)+'">Delete</button></td></tr>'}).join('')+'</tbody></table>';
 }
 $('pmonth').addEventListener('change',e=>{PM=e.target.value;drawPrints()});
-$('plist').addEventListener('change',e=>{const t=e.target,x=P.find(p=>p.id===t.dataset.pid),f=t.dataset.f;if(!x||!f)return;
+$('plist').addEventListener('change',e=>{const t=e.target,x=P.find(p=>p.id===t.dataset.pid),f=t.dataset.f;if(!x||!f)return;const old={...x};
  if(f==='printedAt'){if(!(t.value>='2000'))return;x.printedAt=t.value;moved=true}else if(f==='rev')x.rev=pos(t.value);else x.status=t.value;
- putPrint(x);
+ putPrint(x,old);
  const tr=t.closest('tr'),pr=pProfit(x),c=tr.cells;c[6].textContent=money(pCost(x));c[7].innerHTML='<b>'+esc(money(pr))+'</b>';c[7].classList.toggle('neg',pr<0);tr.querySelector('[data-f=rev]').disabled=x.status==='failed'});
 /* a new date can move the row, so re-sort only after leaving the date field */
 let moved=false;
@@ -577,8 +642,8 @@ $('plist').addEventListener('focusout',e=>{if(!moved||e.target.dataset.f!=='prin
  const a=document.activeElement,k=$('plist').contains(a)?(a.dataset.pdel?'[data-pdel="'+a.dataset.pdel+'"]':'[data-pid="'+a.dataset.pid+'"][data-f="'+a.dataset.f+'"]'):'';
  drawPrints();if(k)$('plist').querySelector(k)?.focus()},150)});
 $('plist').addEventListener('click',e=>{const b=e.target.closest('button[data-pdel]');if(!b)return;if(b.dataset.sure)delPrint(b.dataset.pdel);else{b.dataset.sure=1;b.textContent='Press again'}});
-$('printBtn').addEventListener('click',async()=>{const b=$('printBtn');b.disabled=true;
- try{await addPrint(toPrint(mkRec(),R.cur));$('saved').innerHTML='Added to printed plates · <a href="#printedSec">Open log</a>'}catch(e){$('saved').textContent=e&&e.code==='quota_exceeded'?FULL:'Could not save. Try again.'}
+$('printBtn').addEventListener('click',async()=>{if(!formOk())return;const b=$('printBtn'),n=edits;b.disabled=true;
+ try{await addPrint(toPrint(mkRec(),R.cur));saved(n);$('saved').innerHTML='Added to printed plates · <a href="#printedSec">Open log</a>'}catch(e){$('saved').textContent=e&&e.code==='quota_exceeded'?FULL:'Could not save. Try again.'}
  b.disabled=false});
 $('pcsv').addEventListener('click',async()=>{
  const rows=[['date','job','notes','file','plate','status','items','print_h','filament_g','revenue','cost','profit','currency']].concat(pList().map(p=>[p.printedAt,p.name,p.notes,p.file,p.plate,p.status,p.items,(num(p.sec)/3600).toFixed(2),(+p.grams||0).toFixed(1),(p.status==='failed'?0:num(p.rev)).toFixed(2),pCost(p).toFixed(2),pProfit(p).toFixed(2),p.cur]));
@@ -607,12 +672,16 @@ $('bkFile').addEventListener('change',async e=>{
   if(db){for(const x of nq)await db.collection('quotes').add(clean(x));for(const x of np)await db.collection('prints').add(clean(x));for(const x of up)await db.doc('prints/'+x.id).set(clean(x))}
   else{nq.forEach((x,i)=>x.id='l'+(x.savedAt||0)+'i'+i);np.forEach((x,i)=>x.id='p'+(x.savedAt||0)+'i'+i);
    Q=lsEdit('pcc.quotes',a=>[...nq,...a].sort((a,b)=>(b.savedAt||0)-(a.savedAt||0)));P=lsEdit('pcc.prints',a=>[...np,...a.map(x=>byId.get(x.id)||x)]);drawHist();drawPrints()}
-  if(j.rates&&typeof j.rates==='object'){R={...DEF,...j.rates};job.lab=num(R.jlab);job.work=num(R.jwork);job.parts=num(R.jparts);fillRates();fillForm();drawPrints();saveRates()}
-  m.textContent='Restored: '+nq.length+' new quotes, '+np.length+' new and '+up.length+' updated printed plates. Rates replaced with the ones in the file.'
+  m.textContent='Restored: '+nq.length+' new quotes, '+np.length+' new and '+up.length+' updated printed plates.';
+  const nr=j.rates&&typeof j.rates==='object'?{...DEF,...j.rates}:null;
+  if(nr&&Object.keys(nr).some(k=>nr[k]!==R[k])){
+   m.append(' Your current rates were kept. The backup has different ones; using them also resets labor, extra work and parts in the job above. ');
+   const b=document.createElement('button');b.type='button';b.textContent='Replace my rates';m.append(b);
+   b.addEventListener('click',()=>{R=nr;job.lab=num(R.jlab);job.work=num(R.jwork);job.parts=num(R.jparts);fillRates();fillForm();drawPrints();saveRates();m.textContent='Rates replaced with the ones in the backup.'})}
  }catch(err){m.textContent=err.message||'Could not read this file.'}
 });
 bkInfo();
-$('custBtn').addEventListener('click',()=>{const r=calc();$('c_name').value=job.name||'Quote';$('c_date').textContent=new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});$('c_qty').textContent=r.items;$('c_per').textContent=money(r.per);$('c_tot').textContent=money(r.price);$('cust').hidden=false;$('c_for').focus()});
+$('custBtn').addEventListener('click',()=>{if(!formOk())return;const r=calc();$('c_name').value=job.name||'Quote';$('c_date').textContent=new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});$('c_qty').textContent=r.items;$('c_per').textContent=money(r.per);$('c_tot').textContent=money(r.price);$('cust').hidden=false;$('c_for').focus()});
 $('c_close').addEventListener('click',()=>{$('cust').hidden=true});
 $('c_print').addEventListener('click',()=>window.print());
 addEventListener('keydown',e=>{if(e.key==='Escape')$('cust').hidden=true});
