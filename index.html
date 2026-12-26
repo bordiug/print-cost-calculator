@@ -71,7 +71,7 @@ pre,.scroll{overflow-x:auto}
      <label class="full"><span>Print time</span><span class="pair"><span class="u"><input id="j_d" type="text" inputmode="decimal" autocomplete="off"><i>d</i></span><span class="u"><input id="j_h" type="text" inputmode="decimal" autocomplete="off"><i>h</i></span><span class="u"><input id="j_m" type="text" inputmode="decimal" autocomplete="off"><i>min</i></span></span></label>
      <label><span>Filament used</span><span class="u"><input id="j_g" type="text" inputmode="decimal" autocomplete="off"><i>g</i></span></label>
      <label><span>Items in this print</span><input id="j_items" type="text" inputmode="numeric" autocomplete="off"></label>
-     <label><span>Labor per print (setup, removal)</span><span class="u"><input id="j_lab" type="text" inputmode="decimal" autocomplete="off"><i>min</i></span></label>
+     <label><span>Labor per plate (setup, removal)</span><span class="u"><input id="j_lab" type="text" inputmode="decimal" autocomplete="off"><i>min</i></span></label>
      <label><span>Extra work per item</span><span class="u"><input id="j_work" type="text" inputmode="decimal" autocomplete="off"><i>min</i></span><span class="small muted" id="workEur"></span></label>
      <label><span>Extra parts per item</span><span class="u"><input id="j_parts" type="text" inputmode="decimal" autocomplete="off"><i class="cur">€</i></span></label>
      <label><span>Notes</span><input id="j_notes" autocomplete="off" placeholder="Customer, colour, order no."></label>
@@ -202,7 +202,7 @@ tr.det td{background:light-dark(#f7fafc,#0f1f34)}
 <section class="band sec" id="printedSec" style="padding-top:0">
  <div class="wrap">
   <div class="hbar"><h2>Printed plates</h2><span style="display:flex;gap:8px;flex-wrap:wrap"><select id="pmonth" aria-label="Month"></select><button id="pcsv">Export CSV</button></span></div>
-  <p class="hint">Real prints, kept apart from calculations. Add them with “Mark as printed”. Revenue starts at the calculated price: change it if the real sale was different. A failed plate counts only filament, electricity, printer wear and print labor, and no revenue. The failure margin is not a cost here, because real failures are counted. “All plates” is logged as separate plates.</p>
+  <p class="hint">Real prints, kept apart from calculations. Add them with “Mark as printed”. Revenue starts at the calculated price: change it if the real sale was different. A failed plate counts only filament, electricity, printer wear and labor per plate, and no revenue. The failure margin is not a cost here, because real failures are counted. “All plates” is logged as separate plates.</p>
   <div id="pstats" class="stats"></div>
   <div id="plist" class="scroll"></div>
   <p id="pcsvMsg" class="hint"></p>
@@ -249,9 +249,11 @@ function roundUp(p,mode){
  let c=Math.ceil(p*100-1e-6);
  for(let i=0;i<200;i++,c++)if(ends.includes(c%100))return c/100;
  return null}
+/* labor is per plate: “All plates” needs setup and removal for each one */
+const nPlates=j=>Math.max(1,(j.plates||[]).length);
 function calc(){
  const h=job.sec/3600,items=Math.max(1,job.items|0);
- const r={elec:h*num(R.kw)*num(R.kwh),wear:h*num(R.wear),labor:job.lab/60*num(R.labor),work:items*num(job.work)/60*num(R.labor),plastic:gSum()*num(R.def)/1000,parts:items*job.parts};
+ const r={elec:h*num(R.kw)*num(R.kwh),wear:h*num(R.wear),labor:nPlates(job)*job.lab/60*num(R.labor),work:items*num(job.work)/60*num(R.labor),plastic:gSum()*num(R.def)/1000,parts:items*job.parts};
  r.fail=(r.elec+r.wear+r.plastic)*num(R.fail)/100;
  r.cost=r.elec+r.wear+r.labor+r.work+r.plastic+r.parts+r.fail;
  if(R.mode==='price')r.markup=items*num(R.pitem)-r.cost;
@@ -286,7 +288,7 @@ function ticket(){
  const rows=[['Filament',gSum().toFixed(1)+' g × '+money(num(R.def))+'/kg',r.plastic],
   ['Electricity',dur(job.sec)+' × '+num(R.kw)+' kW × '+money(num(R.kwh))+'/kWh',r.elec],
   ['Printer wear',r.h.toFixed(2)+' h × '+money(num(R.wear))+'/h',r.wear],
-  ['Labor per print',job.lab+' min × '+money(num(R.labor))+'/h',r.labor],
+  ['Labor per plate',(nPlates(job)>1?nPlates(job)+' plates × ':'')+job.lab+' min × '+money(num(R.labor))+'/h',r.labor],
   ['Extra work',r.items+' × '+num(job.work)+' min × '+money(num(R.labor))+'/h',r.work],
   ['Extra parts',r.items+' × '+money(job.parts),r.parts]];
  if(num(R.fail))rows.push(['Failure margin',num(R.fail)+'% of machine and filament',r.fail]);
@@ -569,7 +571,7 @@ function drawHist(){
 function detail(x){
  const c=(x.rates||{}).cur,r=x.res||{},R0=x.rates||{},s=x.set||{},kv=a=>'<div class="kv">'+a.filter(p=>p[1]!==''&&p[1]!=null).map(p=>'<span>'+esc(p[0])+'</span><span class="num'+(p[2]?' ferr':'')+'">'+esc(p[1])+(p[2]?' (check)':'')+'</span>').join('')+'</div>';
  const odd=k=>R0[k]!==undefined&&!!valErr(k,R0[k]),m0={profit:'profit',price:'pitem'}[R0.mode]||'markup';
- return '<div class="dgrid"><div><h4>Breakdown</h4>'+kv([['Filament',moneyR(r.plastic,c)],['Electricity',moneyR(r.elec,c)],['Printer wear',moneyR(r.wear,c)],['Labor per print ('+x.lab+' min)',moneyR(r.labor,c)],['Extra work ('+(x.work||0)+' min/item)',r.work?moneyR(r.work,c):''],['Extra parts',moneyR(r.parts,c)],['Failure margin',r.fail?moneyR(r.fail,c):''],['Your cost',moneyR(r.cost,c)],[(R0.mode==='profit'||R0.mode==='price'?(r.markup<0?'Loss':'Profit'):'Markup'),r.markup?moneyR(r.markup,c):''],['Sale price',moneyR(r.price,c)],['Profit per print hour',r.profitH!=null?moneyR(r.profitH,c)+'/h':''],['Plates per month',r.platesM!=null?String(r.platesM):''],['Profit per month',r.profitM!=null?moneyR(r.profitM,c):'']])+'</div>'+
+ return '<div class="dgrid"><div><h4>Breakdown</h4>'+kv([['Filament',moneyR(r.plastic,c)],['Electricity',moneyR(r.elec,c)],['Printer wear',moneyR(r.wear,c)],['Labor per plate ('+(nPlates(x)>1?nPlates(x)+' × ':'')+x.lab+' min)',moneyR(r.labor,c)],['Extra work ('+(x.work||0)+' min/item)',r.work?moneyR(r.work,c):''],['Extra parts',moneyR(r.parts,c)],['Failure margin',r.fail?moneyR(r.fail,c):''],['Your cost',moneyR(r.cost,c)],[(R0.mode==='profit'||R0.mode==='price'?(r.markup<0?'Loss':'Profit'):'Markup'),r.markup?moneyR(r.markup,c):''],['Sale price',moneyR(r.price,c)],['Profit per print hour',r.profitH!=null?moneyR(r.profitH,c)+'/h':''],['Plates per month',r.platesM!=null?String(r.platesM):''],['Profit per month',r.profitM!=null?moneyR(r.profitM,c):'']])+'</div>'+
  '<div><h4>Rates used</h4>'+kv([['Electricity',moneyR(R0.kwh,c)+'/kWh',odd('kwh')],['Printer power',R0.kw===undefined?'':(R0.kw??'–')+' kW',odd('kw')],['Wear',moneyR(R0.wear,c)+'/h',odd('wear')],['Labor',moneyR(R0.labor,c)+'/h',odd('labor')],['Failure / '+(R0.mode==='profit'?'profit':R0.mode==='price'?'price':'markup'),(R0.fail||0)+'% / '+(R0.mode==='profit'?moneyR(R0.profit,c)+' per item':R0.mode==='price'?moneyR(R0.pitem,c)+' per item':(R0.markup||0)+'%')+(R0.round&&R0.round!=='off'?', rounded':''),odd('fail')||odd(m0)],['Filament',R0.def!==undefined?moneyR(R0.def,c)+'/kg':'',odd('def')]])+'</div>'+
  ((x.warn||[]).length?'<div><h4>Checks when saved</h4><div class="small">'+x.warn.map(esc).join('<br>')+'</div></div>':'')+'<div><h4>Slicer settings</h4>'+kv([['File',x.file||'entered by hand'],['Plate',x.plate],['Printer',s.printer],['Process',s.process],['Filaments',(x.fil||[]).map(f=>f.name||f.type).join(', ')||s.filament],['Layer height',s.layer],['Infill',s.infill&&(s.infill+(s.pattern?' '+s.pattern:''))],['Walls',s.walls],['Supports',{'1':'yes','true':'yes','0':'no','false':'no'}[s.supports]||s.supports],['Nozzle',s.nozzle],['Objects',groupObjs(x.objs)]])+'</div></div>'+
  '<div class="acts"><button data-act="load" data-id="'+esc(x.id)+'">Load into calculator</button><button data-act="print" data-id="'+esc(x.id)+'">Mark as printed</button><button data-act="del" data-id="'+esc(x.id)+'">Delete</button></div>';
