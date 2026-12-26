@@ -423,28 +423,47 @@ const PICK=c=>{const v=k=>{let x=c[k];if(Array.isArray(x))x=[...new Set(x)].join
 const arr=x=>Array.isArray(x)?x:String(x??'').replace(/"/g,'').split(/[;,]/);
 const FILS=c=>{const t=arr(c.filament_type),co=arr(c.filament_colour),cs=arr(c.filament_cost),n=arr(c.filament_settings_id);
  return t.filter(x=>String(x).trim()).map((x,i)=>({type:String(x).trim(),color:String(co[i]||'#9aa7b4').trim(),sp:num(cs[i]),name:String(n[i]||'').trim(),i}))};
+/* Objects on each plate of a project, copies included: {plate id: [names]}.
+   Bambu Studio may list only one copy of an instanced object per plate, while <build> in 3dmodel.model has every copy with its position. */
+async function plateObjs(zip,m,mdOf,cfg){
+ const names={},P=[...m.getElementsByTagName('plate')].map(p=>({id:mdOf(p,'plater_id')||'1',ids:[...p.getElementsByTagName('model_instance')].map(i=>mdOf(i,'object_id'))}));
+ for(const o of m.getElementsByTagName('object'))names[o.getAttribute('id')]=mdOf(o,'name')||'object';
+ const copies={},mf=zip.file('3D/3dmodel.model');
+ if(mf){const t=await mf.async('string'),b=t.lastIndexOf('<build');
+  if(b>=0)for(const [e] of t.slice(b).matchAll(/<item\b[^>]*>/g)){const at=k=>(e.match(new RegExp('\\s'+k+'="([^"]*)"'))||[])[1],tr=(at('transform')||'').trim().split(/\s+/).map(Number);
+   (copies[at('objectid')]??=[]).push({x:tr[9],y:tr[10],on:at('printable')!=='0'})}}
+ /* plates lie in a grid, one bed size plus 20% apart, rows going down */
+ const pts=arr(cfg&&cfg.printable_area).map(q=>String(q).split('x').map(Number)).filter(q=>q.length===2&&q.every(isFinite)),
+  size=i=>pts.length?Math.max(...pts.map(q=>q[i]))-Math.min(...pts.map(q=>q[i])):0,w=size(0),h=size(1),root=Math.sqrt(P.length),cols=root>Math.round(root)?Math.round(root)+1:Math.round(root);
+ const plateAt=c=>{if(!w||!h)return -1;const x=Math.floor(c.x/(w*1.2)+1/12),y=Math.floor(c.y/(h*1.2)+1/12),n=-y*cols+x;return x>=0&&x<cols&&y<=0&&n<P.length?n:-1};
+ const out=P.map(()=>[]);
+ for(const id of new Set(P.flatMap(p=>p.ids))){
+  const listed=P.map(p=>p.ids.filter(x=>x===id).length),c=copies[id]||[],only=listed.filter(Boolean).length===1?listed.findIndex(Boolean):-1;
+  let where=c.map(plateAt);
+  /* positions must agree with the plate list; if not, use the only plate that has this object, else the list itself */
+  if(!listed.every((n,i)=>where.filter(x=>x===i).length>=n))where=only>=0&&c.length>=listed[only]?c.map(()=>only):null;
+  P.forEach((p,i)=>{const n=where?c.filter((q,k)=>q.on&&where[k]===i).length:listed[i];for(let k=0;k<n;k++)out[i].push(names[id]||'object')})}
+ return Object.fromEntries(P.map((p,i)=>[p.id,out[i]]));
+}
 async function read3mf(f){
  if(!window.JSZip)throw new Error('The unzip library did not load. Reload the page and try again.');
  const zip=await JSZip.loadAsync(f),si=zip.file('Metadata/slice_info.config'),xml=s=>new DOMParser().parseFromString(s,'text/xml');
  const mdOf=(el,k)=>{for(const m of el.getElementsByTagName('metadata'))if(m.getAttribute('key')===k)return m.getAttribute('value');return null};
  let set={},pf=[],cfg=null,missing=[];const ps=zip.file('Metadata/project_settings.config');if(ps){try{const j=JSON.parse(await ps.async('string'));set=PICK(j);pf=FILS(j);cfg=j}catch(e){}}
  const x=si?xml(await si.async('string')):null;
+ const ms=zip.file('Metadata/model_settings.config'),m=ms?xml(await ms.async('string')):null,on=m?await plateObjs(zip,m,mdOf,cfg):{};
  let plates=!x?[]:[...x.getElementsByTagName('plate')].map(p=>{const md=k=>mdOf(p,k);
   const fil=[...p.getElementsByTagName('filament')].map(e=>{const q=pf[num(e.getAttribute('id'))-1]||{};return{i:num(e.getAttribute('id'))-1,type:e.getAttribute('type')||q.type||'?',color:e.getAttribute('color')||q.color||'#999',g:num(e.getAttribute('used_g')),sp:q.sp||0,name:q.name||''}}).filter(e=>e.g>0);
   const g=num(md('weight'));if(!fil.length&&g)fil.push({type:'?',color:'#999',g});
-  return{idx:md('index')||'1',pname:'',sec:num(md('prediction')),fil,objs:[...p.getElementsByTagName('object')].filter(o=>o.getAttribute('skipped')!=='true').map(o=>o.getAttribute('name')||'object')}}).filter(p=>p.sec>0||p.fil.length);
+  const idx=md('index')||'1',all=[...p.getElementsByTagName('object')],used=all.filter(o=>o.getAttribute('skipped')!=='true').map(o=>o.getAttribute('name')||'object'),full=on[idx]||[];
+  return{idx,pname:'',sec:num(md('prediction')),fil,objs:used.length===all.length&&full.length>used.length?full:used}}).filter(p=>p.sec>0||p.fil.length);
  if(!plates.length){
   /* project saved without slice results: take objects per plate from model_settings */
-  const ms=zip.file('Metadata/model_settings.config');
-  if(ms){const m=xml(await ms.async('string')),names={};
-   for(const o of m.getElementsByTagName('object'))names[o.getAttribute('id')]=mdOf(o,'name')||'object';
-   plates=[...m.getElementsByTagName('plate')].map(p=>({idx:mdOf(p,'plater_id')||'1',pname:mdOf(p,'plater_name')||'',sec:0,fil:pf.map(f=>({...f,g:0})),unsliced:true,
-    objs:[...p.getElementsByTagName('model_instance')].map(i=>names[mdOf(i,'object_id')]||'object')})).filter(p=>p.objs.length)}
+  if(m)plates=[...m.getElementsByTagName('plate')].map(p=>{const idx=mdOf(p,'plater_id')||'1';return{idx,pname:mdOf(p,'plater_name')||'',sec:0,fil:pf.map(f=>({...f,g:0})),unsliced:true,objs:on[idx]||[]}}).filter(p=>p.objs.length);
   if(!plates.length)throw new Error('Could not find any plates in this 3MF.');
  }else if(!/\.gcode\.3mf$/i.test(f.name)){
-  const ms=zip.file('Metadata/model_settings.config');
-  if(ms){const have=new Set(plates.map(p=>p.idx));
-   missing=[...xml(await ms.async('string')).getElementsByTagName('plate')].filter(p=>p.getElementsByTagName('model_instance').length).map(p=>mdOf(p,'plater_id')).filter(i=>i&&!have.has(i))}
+  if(m){const have=new Set(plates.map(p=>p.idx));
+   missing=[...m.getElementsByTagName('plate')].filter(p=>p.getElementsByTagName('model_instance').length).map(p=>mdOf(p,'plater_id')).filter(i=>i&&!have.has(i))}
  }
  return{file:f.name,plates,set,cfg,missing};
 }
